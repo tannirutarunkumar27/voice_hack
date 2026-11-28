@@ -1,0 +1,18 @@
+{
+  "_note": "Labelled test utterances for the measurement harness. 'speaker' lets you split tune/test by speaker. Replace/extend with REAL recordings before quoting any result in the deck. expect_* are ground truth; should_ask marks lines a disciplined app ought to question. In this seed, cement is ordered 100 / challan 98 so every cement line is a genuine part-shipment (asks); steel and paint match ordered==challan and are under the high-value bar, so clean counts save silently.",
+  "challan_id": 1,
+  "utterances": [
+    {"speaker": "A", "transcript": "cement 98 bag", "expect_item": "cement", "expect_counted": 98, "expect_damaged": 0, "should_ask": true, "why": "part shipment 98 of 100"},
+    {"speaker": "A", "transcript": "cement 98 bag, do phate hue", "expect_item": "cement", "expect_counted": 98, "expect_damaged": 2, "should_ask": true, "why": "damage among/extra ambiguous"},
+    {"speaker": "A", "transcript": "cement atthanve bag", "expect_item": "cement", "expect_counted": 98, "expect_damaged": 0, "should_ask": true, "why": "part shipment"},
+    {"speaker": "A", "transcript": "siment pachaas bori", "expect_item": "cement", "expect_counted": 50, "expect_damaged": 0, "should_ask": true, "why": "count 50 != challan 98 (short)"},
+    {"speaker": "A", "transcript": "sariya chalis piece", "expect_item": "steel_rod", "expect_counted": 40, "expect_damaged": 0, "should_ask": false, "why": "matches challan & ordered, under value bar -> clean save"},
+    {"speaker": "A", "transcript": "sariya tees nag", "expect_item": "steel_rod", "expect_counted": 30, "expect_damaged": 0, "should_ask": true, "why": "short vs challan 40"},
+    {"speaker": "B", "transcript": "paint das box", "expect_item": "paint", "expect_counted": 10, "expect_damaged": 0, "should_ask": false, "why": "matches challan & ordered, under value bar -> clean save"},
+    {"speaker": "B", "transcript": "paint aath dabbe, do leak", "expect_item": "paint", "expect_counted": 8, "expect_damaged": 2, "should_ask": true, "why": "short + damage"},
+    {"speaker": "B", "transcript": "cement 98 bag, inme se 3 phate", "expect_item": "cement", "expect_counted": 98, "expect_damaged": 3, "should_ask": true, "why": "part shipment (among-damage signalled)"},
+    {"speaker": "B", "transcript": "steel 40 piece", "expect_item": "steel_rod", "expect_counted": 40, "expect_damaged": 0, "should_ask": false, "why": "clean save"},
+    {"speaker": "C", "transcript": "cement kuch bori", "expect_item": "cement", "expect_counted": null, "expect_damaged": 0, "should_ask": true, "why": "unreadable count"},
+    {"speaker": "C", "transcript": "zzz pachaas bori", "expect_item": null, "expect_counted": 50, "expect_damaged": 0, "should_ask": true, "why": "unknown item"}
+  ]
+}

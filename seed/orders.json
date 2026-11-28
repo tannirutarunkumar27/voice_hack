@@ -1,0 +1,68 @@
+{
+  "suppliers": [
+    {
+      "id": 1,
+      "name": "Shakti Cement & Steel",
+      "category": "small",
+      "activity": "manufacturer",
+      "udyam_no": "UDYAM-MH-18-0012345",
+      "reg_date": "2021-06-01"
+    },
+    {
+      "id": 2,
+      "name": "Metro Wholesale Traders",
+      "category": "small",
+      "activity": "trader_wholesale",
+      "udyam_no": "UDYAM-MH-18-0099999",
+      "reg_date": "2022-02-15"
+    }
+  ],
+  "purchase_orders": [
+    {
+      "id": 1,
+      "supplier_id": 1,
+      "po_date": "2026-11-20",
+      "agreed_payment_terms_days": 30,
+      "agreed_due_date": null,
+      "lines": [
+        {"id": 1, "item": "cement", "item_label": "Cement (OPC 53)", "ordered_qty": 100, "unit": "bag", "unit_price": 360.0},
+        {"id": 2, "item": "steel_rod", "item_label": "Steel rod 12mm (sariya)", "ordered_qty": 40, "unit": "pc", "unit_price": 650.0},
+        {"id": 3, "item": "paint", "item_label": "Paint (white, 20L)", "ordered_qty": 10, "unit": "box", "unit_price": 3200.0}
+      ]
+    },
+    {
+      "id": 2,
+      "supplier_id": 2,
+      "po_date": "2026-11-22",
+      "agreed_payment_terms_days": 30,
+      "agreed_due_date": null,
+      "lines": [
+        {"id": 10, "item": "tiles", "item_label": "Floor tiles (2x2)", "ordered_qty": 60, "unit": "box", "unit_price": 900.0},
+        {"id": 11, "item": "pipe", "item_label": "PVC pipe 4in", "ordered_qty": 25, "unit": "pc", "unit_price": 420.0}
+      ]
+    }
+  ],
+  "challans": [
+    {
+      "id": 1,
+      "po_id": 1,
+      "challan_no": "CH-2026-0481",
+      "delivery_date": "2026-11-28",
+      "lines": [
+        {"id": 1, "po_line_id": 1, "item": "cement", "item_label": "Cement (OPC 53)", "ordered_qty": 100, "challan_qty": 98, "unit": "bag", "unit_price": 360.0},
+        {"id": 2, "po_line_id": 2, "item": "steel_rod", "item_label": "Steel rod 12mm (sariya)", "ordered_qty": 40, "challan_qty": 40, "unit": "pc", "unit_price": 650.0},
+        {"id": 3, "po_line_id": 3, "item": "paint", "item_label": "Paint (white, 20L)", "ordered_qty": 10, "challan_qty": 10, "unit": "box", "unit_price": 3200.0}
+      ]
+    },
+    {
+      "id": 2,
+      "po_id": 2,
+      "challan_no": "CH-2026-0512",
+      "delivery_date": "2026-11-28",
+      "lines": [
+        {"id": 10, "po_line_id": 10, "item": "tiles", "item_label": "Floor tiles (2x2)", "ordered_qty": 60, "challan_qty": 60, "unit": "box", "unit_price": 900.0},
+        {"id": 11, "po_line_id": 11, "item": "pipe", "item_label": "PVC pipe 4in", "ordered_qty": 25, "challan_qty": 25, "unit": "pc", "unit_price": 420.0}
+      ]
+    }
+  ]
+}

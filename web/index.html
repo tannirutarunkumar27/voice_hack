@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>MaalCheck — बोलकर माल चेक करें</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header>
+    <h1>MaalCheck</h1>
+    <p class="tag">Speak what arrived. We question only what's doubtful,
+      and leave a record both sides can check.</p>
+  </header>
+
+  <main>
+    <!-- Step 1: pick a delivery -->
+    <section id="pick" class="card">
+      <h2>Expected deliveries</h2>
+      <div id="deliveries" class="list">Loading…</div>
+    </section>
+
+    <!-- Step 2: receive -->
+    <section id="receive" class="card hidden">
+      <div class="rowbetween">
+        <h2 id="challan-title">Receiving</h2>
+        <button id="finish-btn" class="ghost">Finish ("ho gaya")</button>
+      </div>
+
+      <div id="support-warn" class="warn hidden">
+        Voice not supported in this browser — use the typed box below.
+        Try Chrome on Android/desktop. Sample: <em>cement pachaas bori</em>.
+      </div>
+
+      <div class="talkwrap">
+        <button id="talk" class="talk">🎤 Hold to speak</button>
+        <div id="transcript" class="transcript" aria-live="polite">—</div>
+      </div>
+
+      <form id="typed-form" class="typed">
+        <input id="typed-input" placeholder='Type instead: e.g. "cement 98 bag, do phate hue"' />
+        <button type="submit">Send</button>
+      </form>
+
+      <div id="question" class="question hidden"></div>
+
+      <h3>Lines</h3>
+      <table class="lines">
+        <thead><tr><th>Item</th><th>Ordered</th><th>Challan</th>
+          <th>Counted</th><th>Damaged</th><th>Accepted</th><th></th></tr></thead>
+        <tbody id="lines-body"></tbody>
+      </table>
+    </section>
+
+    <!-- Step 3: result -->
+    <section id="result" class="card hidden">
+      <h2>Receipt note</h2>
+      <div id="result-body"></div>
+    </section>
+  </main>
+
+  <footer>
+    <small>Prototype — keyless, browser speech. MSMED dates are informational,
+      not legal advice, and show only for eligible suppliers.</small>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

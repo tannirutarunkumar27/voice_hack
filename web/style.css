@@ -1,0 +1,87 @@
+:root {
+  --bg: #0f1115; --card: #171a21; --line: #272b36; --fg: #e8ebf0;
+  --muted: #9aa3b2; --accent: #3b82f6; --ok: #22c55e; --warn: #f59e0b;
+  --bad: #ef4444; --chip: #1f2430;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg); color: var(--fg); line-height: 1.5;
+}
+header { padding: 20px 16px 8px; }
+h1 { margin: 0; font-size: 1.6rem; letter-spacing: .5px; }
+.tag { color: var(--muted); margin: 6px 0 0; max-width: 46ch; }
+main { padding: 12px 16px 40px; display: grid; gap: 16px; max-width: 760px; }
+.card {
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: 14px; padding: 16px;
+}
+h2 { margin: 0 0 12px; font-size: 1.15rem; }
+h3 { margin: 18px 0 8px; font-size: .95rem; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+.hidden { display: none !important; }
+.rowbetween { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+
+.list { display: grid; gap: 8px; }
+.delivery {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--chip); cursor: pointer;
+}
+.delivery:hover { border-color: var(--accent); }
+.delivery .sub { color: var(--muted); font-size: .85rem; }
+
+.talkwrap { display: grid; gap: 10px; margin: 8px 0; }
+.talk {
+  padding: 22px; font-size: 1.1rem; border-radius: 12px; border: none;
+  background: var(--accent); color: white; cursor: pointer; user-select: none;
+}
+.talk.live { background: var(--bad); }
+.transcript {
+  min-height: 2.2rem; padding: 10px 12px; border-radius: 10px;
+  background: #0b0d12; border: 1px dashed var(--line); color: var(--fg);
+  font-size: 1.05rem;
+}
+.typed { display: flex; gap: 8px; margin-top: 4px; }
+.typed input { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid var(--line);
+  background: #0b0d12; color: var(--fg); }
+button { font-family: inherit; }
+.typed button, .ghost {
+  padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--chip); color: var(--fg); cursor: pointer;
+}
+.ghost:hover, .typed button:hover { border-color: var(--accent); }
+
+.warn { background: #3a2d10; border: 1px solid var(--warn); color: #ffd98a;
+  padding: 10px 12px; border-radius: 10px; margin-bottom: 10px; }
+
+.question {
+  margin: 14px 0; padding: 14px; border-radius: 12px;
+  background: #15233b; border: 1px solid var(--accent);
+}
+.question .q { font-size: 1.05rem; margin-bottom: 10px; }
+.qopts { display: flex; flex-wrap: wrap; gap: 8px; }
+.qopts button {
+  padding: 10px 14px; border-radius: 10px; border: 1px solid var(--accent);
+  background: #1b2a44; color: var(--fg); cursor: pointer;
+}
+.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-width: 220px; margin-top: 10px; }
+.keypad button { padding: 14px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--chip); color: var(--fg); font-size: 1.1rem; cursor: pointer; }
+.keyval { font-size: 1.4rem; text-align: center; padding: 8px; letter-spacing: 2px; }
+
+table.lines { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.lines th, .lines td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+.lines th { color: var(--muted); font-weight: 600; }
+.pill { font-size: .72rem; padding: 2px 8px; border-radius: 999px; }
+.pill.ok { background: #13351f; color: var(--ok); }
+.pill.ask { background: #3a2d10; color: var(--warn); }
+
+.disc { padding: 8px 10px; border-radius: 8px; margin: 6px 0; border: 1px solid var(--line); }
+.disc.shortage, .disc.excess, .disc.damage { border-color: var(--bad); background: #2a1515; }
+.disc.part_shipment { border-color: var(--warn); background: #2a2310; }
+.due { padding: 12px; border-radius: 10px; margin: 12px 0; }
+.due.determined { background: #13351f; border: 1px solid var(--ok); }
+.due.not_determined { background: #23262e; border: 1px solid var(--line); }
+pre.draft { white-space: pre-wrap; background: #0b0d12; border: 1px solid var(--line);
+  padding: 12px; border-radius: 10px; font-size: .85rem; overflow-x: auto; }
+footer { padding: 0 16px 30px; color: var(--muted); max-width: 760px; }

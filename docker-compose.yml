@@ -1,0 +1,10 @@
+services:
+  maalcheck:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - maalcheck_data:/data
+
+volumes:
+  maalcheck_data:
