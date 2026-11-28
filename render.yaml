@@ -1,0 +1,16 @@
+# One-click deploy to Render (free tier) for the optional live link.
+# No secret keys required. Note: the free tier sleeps after ~15 idle minutes —
+# wake the URL before a demo or judging.
+services:
+  - type: web
+    name: maalcheck
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: MAALCHECK_DB
+        value: /data/maalcheck.db
+    disk:
+      name: maalcheck-data
+      mountPath: /data
+      sizeGB: 1
