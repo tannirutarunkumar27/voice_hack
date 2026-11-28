@@ -2,38 +2,32 @@
 MaalCheck FastAPI app: serves the web page and the receiving API.
 
 Pipeline per spoken line:
-  transcript -> parse_utterance -> match_utterance -> decide
-    -> either a saved ReceiptLine, or a Question for the UI to resolve.
+  transcript (+ the speech engine's alternatives)
+    -> parse -> match -> decide -> either a saved line or ONE question.
 
-No secret keys. Speech recognition happens in the browser (Web Speech API);
-the server does the parsing, matching and decision logic.
+No secret keys. Speech recognition happens in the browser; the server does the
+parsing, matching, deciding and record keeping. Business rules live in
+app/service.py; this file is HTTP only.
 """
 
 from __future__ import annotations
 
+import re
 from contextlib import asynccontextmanager
-from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, Header, Request
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
 
-
-def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
-
-from app import db
-from app.decide import decide, resolve as resolve_line
-from app.legal import Supplier, working_due_date
-from app.match import ChallanLine, match_utterance
-from app.objection import build_objection
-from app.parse.utterance import parse_utterance
-from app.receipt import build_summary
+from app import audit, db, exports, service
+from app.schemas import (ChallanIn, CorrectIn, FinalizeIn, ItemIn, LineIn, ResolveIn,
+                         StartIn, SupplierIn, VoidIn)
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+VERSION = "0.2.0"
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -41,200 +35,182 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="MaalCheck", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="MaalCheck", version=VERSION, lifespan=lifespan)
 
 
-# --- request models --------------------------------------------------------
-class StartReq(BaseModel):
-    challan_id: int
+@app.exception_handler(db.DbError)
+async def _db_error(_: Request, exc: db.DbError):
+    return JSONResponse(status_code=exc.status, content={"error": exc.message, **exc.extra})
 
 
-class LineReq(BaseModel):
-    transcript: str
-    ms_to_save: Optional[int] = None
+def _actor(x_actor: Optional[str]) -> str:
+    name = re.sub(r"[^\w .@-]", "", (x_actor or "storekeeper"))[:40].strip()
+    return name or "storekeeper"
 
 
-class ResolveReq(BaseModel):
-    line_id: int
-    counted: int
-    damaged: int = 0
-    ms_to_save: Optional[int] = None
+# --- health ----------------------------------------------------------------
+@app.get("/api/health")
+def health():
+    with db.read() as conn:
+        conn.execute("SELECT 1").fetchone()
+        chain = audit.verify(conn)
+    return {"status": "ok", "version": VERSION, "audit_chain_ok": chain["ok"],
+            "audit_events": chain["events"]}
 
 
-class FinalizeReq(BaseModel):
-    reason: Optional[str] = None
-
-
-# --- helpers ---------------------------------------------------------------
-def _challan_lines(challan_id: int, receipt_id: int) -> list[ChallanLine]:
-    data = db.get_challan(challan_id)
-    if not data:
-        raise HTTPException(404, "challan not found")
-    done = db.saved_line_ids(receipt_id)
-    return [
-        ChallanLine(
-            line_id=l["id"], item=l["item"], ordered_qty=l["ordered_qty"],
-            challan_qty=l["challan_qty"], unit=l["unit"],
-            unit_price=l["unit_price"], received=(l["id"] in done),
-        )
-        for l in data["lines"]
-    ]
-
-
-def _line_label(challan_id: int, line_id: int) -> str:
-    data = db.get_challan(challan_id)
-    for l in data["lines"]:
-        if l["id"] == line_id:
-            return l["item_label"]
-    return str(line_id)
-
-
-# --- API -------------------------------------------------------------------
+# --- deliveries, suppliers, items -----------------------------------------
 @app.get("/api/deliveries")
 def deliveries():
-    return db.list_challans()
+    with db.read() as conn:
+        return db.list_challans(conn)
 
 
 @app.get("/api/challan/{challan_id}")
 def challan(challan_id: int):
-    data = db.get_challan(challan_id)
+    with db.read() as conn:
+        data = db.get_challan(conn, challan_id)
     if not data:
-        raise HTTPException(404, "challan not found")
+        raise db.NotFound("challan not found", challan_id=challan_id)
     return data
 
 
+@app.post("/api/deliveries", status_code=201)
+def create_delivery(req: ChallanIn, x_actor: Optional[str] = Header(None)):
+    with db.tx() as conn:
+        return service.create_challan(conn, req, _actor(x_actor))
+
+
+@app.post("/api/deliveries/import", status_code=201)
+async def import_deliveries(request: Request, x_actor: Optional[str] = Header(None)):
+    body = await request.body()
+    if len(body) > service.MAX_CSV_BYTES:
+        raise db.DbError("CSV is larger than 1 MB")
+    try:
+        text = body.decode("utf-8")
+    except UnicodeDecodeError:
+        raise db.DbError("CSV must be UTF-8 text")
+    with db.tx() as conn:
+        return service.import_csv(conn, text, _actor(x_actor))
+
+
+@app.get("/api/suppliers")
+def suppliers():
+    with db.read() as conn:
+        return db.list_suppliers(conn)
+
+
+@app.post("/api/suppliers", status_code=201)
+def create_supplier(req: SupplierIn, x_actor: Optional[str] = Header(None)):
+    with db.tx() as conn:
+        return service.create_supplier(conn, req, _actor(x_actor))
+
+
+@app.get("/api/items")
+def items():
+    with db.read() as conn:
+        return db.list_items(conn)
+
+
+@app.post("/api/items", status_code=201)
+def save_item(req: ItemIn, x_actor: Optional[str] = Header(None)):
+    canonical = db.slugify(req.canonical or req.label)
+    if not canonical:
+        raise db.DbError("item needs a name")
+    with db.tx() as conn:
+        return db.upsert_item(conn, canonical, req.label, req.unit, req.aliases, _actor(x_actor))
+
+
+# --- receiving -------------------------------------------------------------
 @app.post("/api/receipt/start")
-def start(req: StartReq):
-    data = db.get_challan(req.challan_id)
-    if not data:
-        raise HTTPException(404, "challan not found")
-    rid = db.create_receipt(req.challan_id, _now())
-    return {"receipt_id": rid, "challan": data}
+def start(req: StartIn, x_actor: Optional[str] = Header(None)):
+    with db.tx() as conn:
+        return service.start(conn, req.challan_id, _actor(x_actor))
+
+
+@app.get("/api/receipt/{receipt_id}")
+def receipt(receipt_id: int):
+    with db.read() as conn:
+        return service.receipt_state(conn, receipt_id)
 
 
 @app.post("/api/receipt/{receipt_id}/line")
-def add_line(receipt_id: int, req: LineReq):
-    rec = db.get_receipt(receipt_id)
-    if not rec:
-        raise HTTPException(404, "receipt not found")
-
-    u = parse_utterance(req.transcript)
-    if u.is_done:
-        return {"status": "done"}
-
-    lines = _challan_lines(rec["challan_id"], receipt_id)
-    mr = match_utterance(u, lines)
-    d = decide(u, mr)
-
-    if d.needs_question:
-        q = d.question
-        return {
-            "status": "question",
-            "kind": q.kind,
-            "prompt": q.prompt,
-            "options": q.options,
-            "line_id": q.line_id,
-            "draft": q.draft,
-            "transcript": req.transcript,
-        }
-
-    db.save_receipt_line(receipt_id, d.saved, req.ms_to_save)
-    return {"status": "saved", "line": _saved_payload(d.saved)}
+def add_line(receipt_id: int, req: LineIn, x_actor: Optional[str] = Header(None)):
+    with db.tx() as conn:
+        return service.add_line(conn, receipt_id, req, _actor(x_actor))
 
 
 @app.post("/api/receipt/{receipt_id}/resolve")
-def resolve(receipt_id: int, req: ResolveReq):
-    rec = db.get_receipt(receipt_id)
-    if not rec:
-        raise HTTPException(404, "receipt not found")
-    lines = _challan_lines(rec["challan_id"], receipt_id)
-    target = next((l for l in lines if l.line_id == req.line_id), None)
-    if target is None:
-        raise HTTPException(400, "line not open or not found")
-    rl = resolve_line(target, counted=req.counted, damaged=req.damaged,
-                      raw="(resolved by tap/keypad)")
-    db.save_receipt_line(receipt_id, rl, req.ms_to_save)
-    return {"status": "saved", "line": _saved_payload(rl)}
+def resolve(receipt_id: int, req: ResolveIn, x_actor: Optional[str] = Header(None)):
+    with db.tx() as conn:
+        return service.resolve(conn, receipt_id, req, _actor(x_actor))
+
+
+@app.post("/api/receipt/{receipt_id}/correct")
+def correct(receipt_id: int, req: CorrectIn, x_actor: Optional[str] = Header(None)):
+    with db.tx() as conn:
+        return service.correct(conn, receipt_id, req, _actor(x_actor))
+
+
+@app.post("/api/receipt/{receipt_id}/void")
+def void(receipt_id: int, req: VoidIn, x_actor: Optional[str] = Header(None)):
+    with db.tx() as conn:
+        return service.void(conn, receipt_id, req, _actor(x_actor))
 
 
 @app.post("/api/receipt/{receipt_id}/finalize")
-def finalize(receipt_id: int, req: FinalizeReq):
-    rec = db.get_receipt(receipt_id)
-    if not rec:
-        raise HTTPException(404, "receipt not found")
-    data = db.get_challan(rec["challan_id"])
-    saved = db.get_receipt_lines(receipt_id)
-
-    # rebuild ReceiptLine objects for the summary
-    from app.decide import ReceiptLine
-    rlines = [
-        ReceiptLine(
-            line_id=s["challan_line_id"], item=s["item"],
-            ordered_qty=s["ordered_qty"], challan_qty=s["challan_qty"],
-            counted_qty=s["counted_qty"], damaged_qty=s["damaged_qty"],
-            accepted_qty=s["accepted_qty"], unit=s["unit"],
-            asked=bool(s["asked"]), raw_transcript=s["raw_transcript"],
-        )
-        for s in saved
-    ]
-    summary = build_summary(rlines)
-
-    # --- due date (gated) ---
-    sup = data["supplier"]
-    supplier = Supplier(
-        name=sup["name"], category=sup["category"], activity=sup["activity"],
-        udyam_no=sup["udyam_no"],
-        reg_date=date.fromisoformat(sup["reg_date"]) if sup["reg_date"] else None,
-    )
-    delivery = date.fromisoformat(data["challan"]["delivery_date"])
-    agreed = data["challan"].get("agreed_due_date")
-    agreed_date = date.fromisoformat(agreed) if agreed else None
-    due = working_due_date(supplier, delivery, agreed_date)
-
-    # --- objection draft (only if discrepancies + reason) ---
-    obj = build_objection(summary, sup["name"], data["challan"]["challan_no"],
-                          delivery, reason=req.reason or "")
-
-    db.finalize_receipt(receipt_id, _now())
-
-    return {
-        "status": "final",
-        "supplier": {"name": sup["name"], "category": sup["category"],
-                     "activity": sup["activity"]},
-        "challan_no": data["challan"]["challan_no"],
-        "delivery_date": data["challan"]["delivery_date"],
-        "receipt_lines": [_labelled(rec["challan_id"], _saved_payload(l)) for l in rlines],
-        "discrepancies": [
-            {"item": d.item, "kind": d.kind, "detail": d.detail}
-            for d in summary.discrepancies
-        ],
-        "lines_total": summary.total_lines,
-        "lines_asked": summary.lines_asked,
-        "due_date": {
-            "status": due.status, "protected": due.protected,
-            "date": due.due_date.isoformat() if due.due_date else None,
-            "basis": due.basis, "reasons": due.reasons or [],
-        },
-        "objection": {
-            "draftable": obj.draftable, "note": obj.note,
-            "body_text": obj.body_text, "supplier_copy": obj.supplier_copy,
-            "sent": obj.sent, "reason": obj.reason,
-        },
-    }
+def finalize(receipt_id: int, req: FinalizeIn, x_actor: Optional[str] = Header(None)):
+    with db.tx() as conn:
+        return service.finalize(conn, receipt_id, req, _actor(x_actor))
 
 
-def _saved_payload(rl) -> dict:
-    return {
-        "line_id": rl.line_id, "item": rl.item,
-        "ordered_qty": rl.ordered_qty, "challan_qty": rl.challan_qty,
-        "counted_qty": rl.counted_qty, "damaged_qty": rl.damaged_qty,
-        "accepted_qty": rl.accepted_qty, "unit": rl.unit, "asked": rl.asked,
-    }
+@app.post("/api/receipt/{receipt_id}/objection")
+def objection(receipt_id: int, req: FinalizeIn, x_actor: Optional[str] = Header(None)):
+    with db.tx() as conn:
+        return service.set_objection_reason(conn, receipt_id, req.reason, _actor(x_actor))
 
 
-def _labelled(challan_id: int, payload: dict) -> dict:
-    payload["item_label"] = _line_label(challan_id, payload["line_id"])
-    return payload
+@app.get("/api/receipt/{receipt_id}/result")
+def result(receipt_id: int):
+    with db.read() as conn:
+        return service.build_result(conn, receipt_id)
+
+
+@app.get("/api/receipt/{receipt_id}/export.csv")
+def export_csv(receipt_id: int):
+    with db.read() as conn:
+        res = service.build_result(conn, receipt_id)
+        rec = db.get_receipt(conn, receipt_id)
+        codes = {l["id"]: l["item"] for l in db.get_challan(conn, rec["challan_id"])["lines"]}
+    return Response(
+        content=exports.grn_csv(res, codes), media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{res["grn_no"]}.csv"'})
+
+
+@app.get("/api/receipt/{receipt_id}/note.txt")
+def export_note(receipt_id: int):
+    with db.read() as conn:
+        res = service.build_result(conn, receipt_id)
+    return PlainTextResponse(res["note_text"])
+
+
+@app.get("/api/receipt/{receipt_id}/audit")
+def receipt_audit(receipt_id: int):
+    with db.read() as conn:
+        if db.get_receipt(conn, receipt_id) is None:
+            raise db.NotFound("receipt not found", receipt_id=receipt_id)
+        return {"events": audit.events_for(conn, receipt_id), "chain": audit.verify(conn)}
+
+
+@app.get("/api/audit/verify")
+def audit_verify():
+    with db.read() as conn:
+        return audit.verify(conn)
+
+
+@app.get("/api/metrics")
+def metrics():
+    with db.read() as conn:
+        return service.metrics(conn)
 
 
 # --- static web page (mounted last so /api/* wins) -------------------------

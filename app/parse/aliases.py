@@ -60,9 +60,22 @@ for _canon, _variants in ALIASES.items():
     _VARIANT_INDEX.setdefault(_normalize(_canon), _canon)
 
 
-def alias_key(name: str):
-    """Return the canonical item token for `name`, or None if unknown."""
-    return _VARIANT_INDEX.get(_normalize(name))
+def normalize(text: str) -> str:
+    """Public normaliser: romanise Devanagari, lowercase, keep a-z0-9 only."""
+    return _normalize(text)
+
+
+def alias_key(name: str, extra: dict | None = None):
+    """Return the canonical item token for `name`, or None if unknown.
+
+    `extra` maps normalised alias -> canonical item (aliases learned from
+    storekeepers or loaded from the database). It is checked first so a
+    shop's own word wins over the built-in list.
+    """
+    norm = _normalize(name)
+    if extra and norm in extra:
+        return extra[norm]
+    return _VARIANT_INDEX.get(norm)
 
 
 # --- sound key -------------------------------------------------------------

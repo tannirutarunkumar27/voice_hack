@@ -1,169 +1,494 @@
 """
-SQLite storage: schema, seed loader, and a thin repository.
+SQLite storage: schema, migrations, seed loader and low-level queries.
 
-The reference catalogue (suppliers / POs / challans) is seeded from
-seed/orders.json on first run. Receipts and receipt lines are written by the
-app. No secret keys, no external services.
+Rules:
+  * Every write happens inside `tx()` (BEGIN IMMEDIATE), so the audit event, the
+    row change and the idempotency record commit or roll back together.
+  * The `event` table is append-only: triggers abort UPDATE and DELETE.
+  * No secret keys, no external services.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Optional
+from typing import Iterator, Optional
 
-DB_PATH = os.environ.get("MAALCHECK_DB", str(Path(__file__).resolve().parent.parent / "maalcheck.db"))
-SEED_PATH = Path(__file__).resolve().parent.parent / "seed" / "orders.json"
+from app import audit
+from app.parse.aliases import ALIASES, normalize
+
+ROOT = Path(__file__).resolve().parent.parent
+SEED_PATH = ROOT / "seed" / "orders.json"
+
+
+def db_path() -> str:
+    return os.environ.get("MAALCHECK_DB", str(ROOT / "maalcheck.db"))
+
+
+class DbError(Exception):
+    """Base for errors the API turns into HTTP responses."""
+    status = 400
+
+    def __init__(self, message: str, **extra):
+        super().__init__(message)
+        self.message = message
+        self.extra = extra
+
+
+class NotFound(DbError):
+    status = 404
+
+
+class Conflict(DbError):
+    status = 409
+
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS supplier (
-  id INTEGER PRIMARY KEY, name TEXT, category TEXT, activity TEXT,
-  udyam_no TEXT, reg_date TEXT
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'unknown',
+  activity TEXT NOT NULL DEFAULT 'unknown', udyam_no TEXT, reg_date TEXT
+);
+CREATE TABLE IF NOT EXISTS item (
+  canonical TEXT PRIMARY KEY, label TEXT NOT NULL, default_unit TEXT
+);
+CREATE TABLE IF NOT EXISTS item_alias (
+  alias_norm TEXT PRIMARY KEY, canonical TEXT NOT NULL REFERENCES item(canonical),
+  source TEXT NOT NULL DEFAULT 'seed', uses INTEGER NOT NULL DEFAULT 0, created_at TEXT
 );
 CREATE TABLE IF NOT EXISTS challan (
-  id INTEGER PRIMARY KEY, po_id INTEGER, supplier_id INTEGER,
-  challan_no TEXT, delivery_date TEXT, agreed_due_date TEXT
+  id INTEGER PRIMARY KEY, po_id INTEGER, supplier_id INTEGER REFERENCES supplier(id),
+  challan_no TEXT NOT NULL, delivery_date TEXT NOT NULL, agreed_due_date TEXT
 );
 CREATE TABLE IF NOT EXISTS challan_line (
-  id INTEGER PRIMARY KEY, challan_id INTEGER, item TEXT, item_label TEXT,
-  ordered_qty INTEGER, challan_qty INTEGER, unit TEXT, unit_price REAL
+  id INTEGER PRIMARY KEY, challan_id INTEGER NOT NULL REFERENCES challan(id),
+  item TEXT NOT NULL, item_label TEXT, ordered_qty INTEGER NOT NULL,
+  challan_qty INTEGER NOT NULL, unit TEXT NOT NULL, unit_price REAL NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS receipt (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, challan_id INTEGER,
-  status TEXT, started_at TEXT, finalized_at TEXT
+  id INTEGER PRIMARY KEY AUTOINCREMENT, challan_id INTEGER NOT NULL REFERENCES challan(id),
+  status TEXT NOT NULL DEFAULT 'open', started_at TEXT, finalized_at TEXT
 );
 CREATE TABLE IF NOT EXISTS receipt_line (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, receipt_id INTEGER, challan_line_id INTEGER,
-  item TEXT, ordered_qty INTEGER, challan_qty INTEGER,
-  counted_qty INTEGER, damaged_qty INTEGER, accepted_qty INTEGER,
-  unit TEXT, asked INTEGER, raw_transcript TEXT, ms_to_save INTEGER
+  id INTEGER PRIMARY KEY AUTOINCREMENT, receipt_id INTEGER NOT NULL REFERENCES receipt(id),
+  challan_line_id INTEGER NOT NULL, item TEXT, ordered_qty INTEGER, challan_qty INTEGER,
+  counted_qty INTEGER, damaged_qty INTEGER, accepted_qty INTEGER, unit TEXT,
+  asked INTEGER, raw_transcript TEXT, ms_to_save INTEGER
 );
+CREATE TABLE IF NOT EXISTS event (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, receipt_id INTEGER,
+  kind TEXT NOT NULL, actor TEXT NOT NULL, payload TEXT NOT NULL,
+  prev_hash TEXT NOT NULL, row_hash TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS idempotency (
+  key TEXT PRIMARY KEY, endpoint TEXT NOT NULL, response TEXT NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS event_no_update BEFORE UPDATE ON event
+BEGIN SELECT RAISE(ABORT, 'event log is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS event_no_delete BEFORE DELETE ON event
+BEGIN SELECT RAISE(ABORT, 'event log is append-only'); END;
+"""
+
+# Columns added after the first release: (table, column, definition)
+_MIGRATIONS = [
+    ("challan", "po_no", "TEXT"),
+    ("challan", "vehicle_no", "TEXT"),
+    ("receipt", "actor", "TEXT"),
+    ("receipt", "objection_reason", "TEXT"),
+    ("receipt_line", "status", "TEXT NOT NULL DEFAULT 'active'"),
+    ("receipt_line", "part_ship", "INTEGER"),
+    ("receipt_line", "client_id", "TEXT"),
+    ("receipt_line", "voided_reason", "TEXT"),
+    ("receipt_line", "supersedes", "INTEGER"),
+    ("receipt_line", "created_at", "TEXT"),
+]
+
+_INDEXES = """
+CREATE UNIQUE INDEX IF NOT EXISTS ux_receipt_line_active
+  ON receipt_line(receipt_id, challan_line_id) WHERE status='active';
+CREATE UNIQUE INDEX IF NOT EXISTS ux_challan_supplier_no
+  ON challan(supplier_id, challan_no);
+CREATE INDEX IF NOT EXISTS ix_event_receipt ON event(receipt_id);
 """
 
 
 def connect() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(db_path(), timeout=15, isolation_level=None)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
 
-def init_db(force_seed: bool = False) -> None:
+@contextmanager
+def read() -> Iterator[sqlite3.Connection]:
     conn = connect()
-    conn.executescript(SCHEMA)
-    conn.commit()
-    count = conn.execute("SELECT COUNT(*) AS n FROM challan").fetchone()["n"]
-    if count == 0 or force_seed:
-        _seed(conn)
-    conn.close()
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+@contextmanager
+def tx() -> Iterator[sqlite3.Connection]:
+    """One write transaction. Commits on success, rolls back on any exception."""
+    conn = connect()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        yield conn
+        conn.execute("COMMIT")
+    except BaseException:
+        if conn.in_transaction:
+            conn.execute("ROLLBACK")
+        raise
+    finally:
+        conn.close()
+
+
+def _columns(conn: sqlite3.Connection, table: str) -> set[str]:
+    return {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
+
+
+def init_db(force_seed: bool = False) -> None:
+    Path(db_path()).parent.mkdir(parents=True, exist_ok=True)
+    conn = connect()
+    try:
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.executescript(SCHEMA)
+        for table, col, ddl in _MIGRATIONS:
+            if col not in _columns(conn, table):
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
+        conn.executescript(_INDEXES)
+    finally:
+        conn.close()
+    with tx() as c:
+        n = c.execute("SELECT COUNT(*) AS n FROM challan").fetchone()["n"]
+        if n == 0 or force_seed:
+            _seed(c)
+        _seed_items(c)
+
+
+def _seed_items(conn: sqlite3.Connection) -> None:
+    """Built-in aliases become catalogue rows so they can be listed and extended."""
+    for canon, variants in ALIASES.items():
+        conn.execute("INSERT OR IGNORE INTO item (canonical, label, default_unit) VALUES (?,?,?)",
+                     (canon, canon.replace("_", " ").title(), None))
+        for v in variants + [canon]:
+            conn.execute(
+                "INSERT OR IGNORE INTO item_alias (alias_norm, canonical, source, created_at) "
+                "VALUES (?,?,?,?)", (normalize(v), canon, "seed", audit.now_iso()))
 
 
 def _seed(conn: sqlite3.Connection) -> None:
-    data = json.loads(SEED_PATH.read_text())
-    suppliers = {s["id"]: s for s in data["suppliers"]}
+    data = json.loads(SEED_PATH.read_text(encoding="utf-8"))
     po_supplier = {po["id"]: po["supplier_id"] for po in data["purchase_orders"]}
     po_agreed = {po["id"]: po.get("agreed_due_date") for po in data["purchase_orders"]}
-
     for s in data["suppliers"]:
-        conn.execute(
-            "INSERT OR REPLACE INTO supplier VALUES (?,?,?,?,?,?)",
-            (s["id"], s["name"], s["category"], s["activity"],
-             s.get("udyam_no"), s.get("reg_date")))
-
+        conn.execute("INSERT OR REPLACE INTO supplier (id,name,category,activity,udyam_no,reg_date) "
+                     "VALUES (?,?,?,?,?,?)",
+                     (s["id"], s["name"], s["category"], s["activity"],
+                      s.get("udyam_no"), s.get("reg_date")))
     for ch in data["challans"]:
-        sup_id = po_supplier.get(ch["po_id"])
-        conn.execute(
-            "INSERT OR REPLACE INTO challan VALUES (?,?,?,?,?,?)",
-            (ch["id"], ch["po_id"], sup_id, ch["challan_no"],
-             ch["delivery_date"], po_agreed.get(ch["po_id"])))
+        conn.execute("INSERT OR REPLACE INTO challan (id,po_id,supplier_id,challan_no,"
+                     "delivery_date,agreed_due_date) VALUES (?,?,?,?,?,?)",
+                     (ch["id"], ch["po_id"], po_supplier.get(ch["po_id"]), ch["challan_no"],
+                      ch["delivery_date"], po_agreed.get(ch["po_id"])))
         for ln in ch["lines"]:
-            conn.execute(
-                "INSERT OR REPLACE INTO challan_line VALUES (?,?,?,?,?,?,?,?)",
-                (ln["id"], ch["id"], ln["item"], ln["item_label"],
-                 ln["ordered_qty"], ln["challan_qty"], ln["unit"], ln["unit_price"]))
-    conn.commit()
+            conn.execute("INSERT OR IGNORE INTO item (canonical,label,default_unit) VALUES (?,?,?)",
+                         (ln["item"], ln["item_label"], ln["unit"]))
+            conn.execute("INSERT OR REPLACE INTO challan_line (id,challan_id,item,item_label,"
+                         "ordered_qty,challan_qty,unit,unit_price) VALUES (?,?,?,?,?,?,?,?)",
+                         (ln["id"], ch["id"], ln["item"], ln["item_label"], ln["ordered_qty"],
+                          ln["challan_qty"], ln["unit"], ln["unit_price"]))
 
 
-# --- repository helpers ----------------------------------------------------
+# --- suppliers -------------------------------------------------------------
+def list_suppliers(conn) -> list[dict]:
+    return [dict(r) for r in conn.execute("SELECT * FROM supplier ORDER BY name")]
 
-def list_challans() -> list[dict]:
-    conn = connect()
+
+def get_supplier(conn, supplier_id: int) -> Optional[dict]:
+    r = conn.execute("SELECT * FROM supplier WHERE id=?", (supplier_id,)).fetchone()
+    return dict(r) if r else None
+
+
+def create_supplier(conn, data: dict, actor: str) -> dict:
+    cur = conn.execute(
+        "INSERT INTO supplier (name,category,activity,udyam_no,reg_date) VALUES (?,?,?,?,?)",
+        (data["name"], data["category"], data["activity"], data.get("udyam_no"),
+         data.get("reg_date")))
+    sid = cur.lastrowid
+    audit.append(conn, None, "supplier_created", actor, {"supplier_id": sid, "name": data["name"]})
+    return get_supplier(conn, sid)
+
+
+# --- items and aliases -----------------------------------------------------
+def slugify(text: str) -> str:
+    s = re.sub(r"[^a-z0-9]+", "_", text.strip().lower()).strip("_")
+    return s[:40]
+
+
+def list_items(conn) -> list[dict]:
+    items = {r["canonical"]: {**dict(r), "aliases": []}
+             for r in conn.execute("SELECT * FROM item ORDER BY label")}
+    for r in conn.execute("SELECT alias_norm, canonical, source, uses FROM item_alias "
+                          "ORDER BY source, alias_norm"):
+        if r["canonical"] in items:
+            items[r["canonical"]]["aliases"].append(
+                {"alias": r["alias_norm"], "source": r["source"], "uses": r["uses"]})
+    return list(items.values())
+
+
+def ensure_item(conn, canonical: str, label: Optional[str], unit: Optional[str]) -> None:
+    conn.execute("INSERT OR IGNORE INTO item (canonical,label,default_unit) VALUES (?,?,?)",
+                 (canonical, label or canonical.replace("_", " ").title(), unit))
+    conn.execute("INSERT OR IGNORE INTO item_alias (alias_norm,canonical,source,created_at) "
+                 "VALUES (?,?,?,?)", (normalize(canonical), canonical, "seed", audit.now_iso()))
+
+
+def upsert_item(conn, canonical: str, label: str, unit: Optional[str],
+                aliases: list[str], actor: str) -> dict:
+    ensure_item(conn, canonical, label, unit)
+    conn.execute("UPDATE item SET label=?, default_unit=COALESCE(?, default_unit) WHERE canonical=?",
+                 (label, unit, canonical))
+    added = []
+    for a in aliases:
+        n = normalize(a)
+        if len(n) < 2:
+            continue
+        row = conn.execute("SELECT canonical FROM item_alias WHERE alias_norm=?", (n,)).fetchone()
+        if row and row["canonical"] != canonical:
+            raise Conflict(f"'{a}' already means '{row['canonical']}'", alias=a)
+        if not row:
+            conn.execute("INSERT INTO item_alias (alias_norm,canonical,source,created_at) "
+                         "VALUES (?,?,?,?)", (n, canonical, "manual", audit.now_iso()))
+            added.append(n)
+    audit.append(conn, None, "item_saved", actor,
+                 {"item": canonical, "label": label, "aliases_added": added})
+    return next(i for i in list_items(conn) if i["canonical"] == canonical)
+
+
+def alias_map(conn) -> dict[str, str]:
+    return {r["alias_norm"]: r["canonical"]
+            for r in conn.execute("SELECT alias_norm, canonical FROM item_alias")}
+
+
+def learn_alias(conn, spoken: str, canonical: str, receipt_id: Optional[int], actor: str) -> bool:
+    """Remember a word a human just confirmed. Never overrides an existing meaning."""
+    n = normalize(spoken or "")
+    if len(n) < 3 or len(n) > 30:
+        return False
+    row = conn.execute("SELECT canonical FROM item_alias WHERE alias_norm=?", (n,)).fetchone()
+    if row:
+        if row["canonical"] == canonical:
+            conn.execute("UPDATE item_alias SET uses = uses + 1 WHERE alias_norm=?", (n,))
+        return False
+    conn.execute("INSERT INTO item_alias (alias_norm,canonical,source,uses,created_at) "
+                 "VALUES (?,?,?,?,?)", (n, canonical, "learned", 1, audit.now_iso()))
+    audit.append(conn, receipt_id, "alias_learned", actor, {"alias": n, "item": canonical})
+    return True
+
+
+# --- challans --------------------------------------------------------------
+def list_challans(conn) -> list[dict]:
     rows = conn.execute(
-        """SELECT c.id, c.challan_no, c.delivery_date, c.supplier_id,
-                  s.name AS supplier_name
+        """SELECT c.id, c.challan_no, c.delivery_date, c.supplier_id, c.po_no,
+                  s.name AS supplier_name,
+                  (SELECT COUNT(*) FROM challan_line l WHERE l.challan_id = c.id) AS line_count,
+                  (SELECT r.id FROM receipt r WHERE r.challan_id = c.id ORDER BY r.id DESC LIMIT 1)
+                      AS receipt_id,
+                  (SELECT r.status FROM receipt r WHERE r.challan_id = c.id ORDER BY r.id DESC LIMIT 1)
+                      AS receipt_status
            FROM challan c JOIN supplier s ON s.id = c.supplier_id
-           ORDER BY c.delivery_date DESC""").fetchall()
-    conn.close()
+           ORDER BY c.delivery_date DESC, c.id DESC""").fetchall()
     return [dict(r) for r in rows]
 
 
-def get_challan(challan_id: int) -> Optional[dict]:
-    conn = connect()
+def get_challan(conn, challan_id: int) -> Optional[dict]:
     ch = conn.execute("SELECT * FROM challan WHERE id=?", (challan_id,)).fetchone()
     if ch is None:
-        conn.close()
         return None
     sup = conn.execute("SELECT * FROM supplier WHERE id=?", (ch["supplier_id"],)).fetchone()
-    lines = conn.execute(
-        "SELECT * FROM challan_line WHERE challan_id=? ORDER BY id", (challan_id,)).fetchall()
-    conn.close()
+    lines = conn.execute("SELECT * FROM challan_line WHERE challan_id=? ORDER BY id",
+                         (challan_id,)).fetchall()
     return {"challan": dict(ch), "supplier": dict(sup) if sup else None,
             "lines": [dict(l) for l in lines]}
 
 
-def create_receipt(challan_id: int, started_at: str) -> int:
-    conn = connect()
+def create_challan(conn, data: dict, actor: str) -> dict:
+    if get_supplier(conn, data["supplier_id"]) is None:
+        raise NotFound("supplier not found", supplier_id=data["supplier_id"])
+    dup = conn.execute("SELECT id FROM challan WHERE supplier_id=? AND challan_no=?",
+                       (data["supplier_id"], data["challan_no"])).fetchone()
+    if dup:
+        raise Conflict(f"challan {data['challan_no']} already exists for this supplier",
+                       challan_id=dup["id"])
     cur = conn.execute(
-        "INSERT INTO receipt (challan_id, status, started_at) VALUES (?,?,?)",
-        (challan_id, "open", started_at))
-    conn.commit()
-    rid = cur.lastrowid
-    conn.close()
-    return rid
+        "INSERT INTO challan (supplier_id,challan_no,delivery_date,agreed_due_date,po_no,vehicle_no) "
+        "VALUES (?,?,?,?,?,?)",
+        (data["supplier_id"], data["challan_no"], data["delivery_date"],
+         data.get("agreed_due_date"), data.get("po_no"), data.get("vehicle_no")))
+    cid = cur.lastrowid
+    for ln in data["lines"]:
+        canonical = slugify(ln["item"])
+        ensure_item(conn, canonical, ln.get("item_label"), ln["unit"])
+        label = ln.get("item_label") or conn.execute(
+            "SELECT label FROM item WHERE canonical=?", (canonical,)).fetchone()["label"]
+        conn.execute(
+            "INSERT INTO challan_line (challan_id,item,item_label,ordered_qty,challan_qty,unit,unit_price) "
+            "VALUES (?,?,?,?,?,?,?)",
+            (cid, canonical, label, ln["ordered_qty"], ln["challan_qty"], ln["unit"],
+             ln.get("unit_price", 0.0)))
+    audit.append(conn, None, "challan_created", actor,
+                 {"challan_id": cid, "challan_no": data["challan_no"], "lines": len(data["lines"])})
+    return get_challan(conn, cid)
 
 
-def get_receipt(receipt_id: int) -> Optional[dict]:
-    conn = connect()
+# --- receipts --------------------------------------------------------------
+def get_receipt(conn, receipt_id: int) -> Optional[dict]:
     r = conn.execute("SELECT * FROM receipt WHERE id=?", (receipt_id,)).fetchone()
-    conn.close()
     return dict(r) if r else None
 
 
-def saved_line_ids(receipt_id: int) -> set[int]:
-    conn = connect()
-    rows = conn.execute(
-        "SELECT challan_line_id FROM receipt_line WHERE receipt_id=?", (receipt_id,)).fetchall()
-    conn.close()
-    return {r["challan_line_id"] for r in rows}
+def require_open(conn, receipt_id: int) -> dict:
+    rec = get_receipt(conn, receipt_id)
+    if rec is None:
+        raise NotFound("receipt not found", receipt_id=receipt_id)
+    if rec["status"] != "open":
+        raise Conflict("this receipt is final and cannot be changed", receipt_id=receipt_id)
+    return rec
 
 
-def save_receipt_line(receipt_id: int, rl, ms_to_save: Optional[int] = None) -> None:
-    conn = connect()
-    conn.execute(
-        """INSERT INTO receipt_line
-           (receipt_id, challan_line_id, item, ordered_qty, challan_qty,
-            counted_qty, damaged_qty, accepted_qty, unit, asked, raw_transcript, ms_to_save)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
-        (receipt_id, rl.line_id, rl.item, rl.ordered_qty, rl.challan_qty,
-         rl.counted_qty, rl.damaged_qty, rl.accepted_qty, rl.unit,
-         1 if rl.asked else 0, rl.raw_transcript, ms_to_save))
-    conn.commit()
-    conn.close()
+def start_receipt(conn, challan_id: int, actor: str) -> tuple[dict, bool]:
+    """Open a receipt, or resume the open one. A challan that was already
+    received is refused rather than silently received twice."""
+    if get_challan(conn, challan_id) is None:
+        raise NotFound("challan not found", challan_id=challan_id)
+    last = conn.execute("SELECT * FROM receipt WHERE challan_id=? ORDER BY id DESC LIMIT 1",
+                        (challan_id,)).fetchone()
+    if last is not None:
+        if last["status"] == "open":
+            return dict(last), False
+        raise Conflict("this challan has already been received", receipt_id=last["id"])
+    cur = conn.execute("INSERT INTO receipt (challan_id,status,started_at,actor) VALUES (?,?,?,?)",
+                       (challan_id, "open", audit.now_iso(), actor))
+    rid = cur.lastrowid
+    audit.append(conn, rid, "receipt_started", actor, {"challan_id": challan_id})
+    return get_receipt(conn, rid), True
 
 
-def get_receipt_lines(receipt_id: int) -> list[dict]:
-    conn = connect()
-    rows = conn.execute(
-        "SELECT * FROM receipt_line WHERE receipt_id=? ORDER BY id", (receipt_id,)).fetchall()
-    conn.close()
-    return [dict(r) for r in rows]
+def active_lines(conn, receipt_id: int) -> list[dict]:
+    return [dict(r) for r in conn.execute(
+        "SELECT * FROM receipt_line WHERE receipt_id=? AND status='active' ORDER BY id",
+        (receipt_id,))]
 
 
-def finalize_receipt(receipt_id: int, finalized_at: str) -> None:
-    conn = connect()
+def active_line_ids(conn, receipt_id: int) -> set[int]:
+    return {r["challan_line_id"] for r in active_lines(conn, receipt_id)}
+
+
+def _line_payload(rl) -> dict:
+    return {"challan_line_id": rl.line_id, "item": rl.item, "counted": rl.counted_qty,
+            "damaged": rl.damaged_qty, "accepted": rl.accepted_qty,
+            "asked": bool(rl.asked), "part_ship": rl.part_ship}
+
+
+def _insert_line(conn, receipt_id: int, rl, ms: Optional[int], client_id: Optional[str],
+                 supersedes: Optional[int] = None) -> int:
+    try:
+        cur = conn.execute(
+            """INSERT INTO receipt_line
+               (receipt_id, challan_line_id, item, ordered_qty, challan_qty, counted_qty,
+                damaged_qty, accepted_qty, unit, asked, raw_transcript, ms_to_save,
+                part_ship, status, client_id, supersedes, created_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'active',?,?,?)""",
+            (receipt_id, rl.line_id, rl.item, rl.ordered_qty, rl.challan_qty, rl.counted_qty,
+             rl.damaged_qty, rl.accepted_qty, rl.unit, 1 if rl.asked else 0,
+             (rl.raw_transcript or "")[:500], ms,
+             None if rl.part_ship is None else int(rl.part_ship),
+             client_id, supersedes, audit.now_iso()))
+    except sqlite3.IntegrityError as e:
+        raise Conflict("this line is already counted", line_id=rl.line_id) from e
+    return cur.lastrowid
+
+
+def save_line(conn, receipt_id: int, rl, ms: Optional[int], actor: str,
+              client_id: Optional[str] = None) -> int:
+    require_open(conn, receipt_id)
+    row_id = _insert_line(conn, receipt_id, rl, ms, client_id)
+    audit.append(conn, receipt_id, "line_saved", actor,
+                 {**_line_payload(rl), "row": row_id, "raw": (rl.raw_transcript or "")[:200],
+                  "ms": ms})
+    return row_id
+
+
+def correct_line(conn, receipt_id: int, rl, reason: str, actor: str,
+                 ms: Optional[int] = None) -> int:
+    """Replace an active line. The old row is kept (status 'void') and the audit
+    event records before and after, so history is never lost."""
+    require_open(conn, receipt_id)
+    old = conn.execute("SELECT * FROM receipt_line WHERE receipt_id=? AND challan_line_id=? "
+                       "AND status='active'", (receipt_id, rl.line_id)).fetchone()
+    if old is None:
+        raise NotFound("that line has not been counted yet", line_id=rl.line_id)
+    conn.execute("UPDATE receipt_line SET status='void', voided_reason=? WHERE id=?",
+                 (reason, old["id"]))
+    new_id = _insert_line(conn, receipt_id, rl, ms, None, supersedes=old["id"])
+    audit.append(conn, receipt_id, "line_corrected", actor, {
+        "challan_line_id": rl.line_id, "reason": reason,
+        "before": {"counted": old["counted_qty"], "damaged": old["damaged_qty"],
+                   "accepted": old["accepted_qty"], "asked": bool(old["asked"])},
+        "after": _line_payload(rl)})
+    return new_id
+
+
+def void_line(conn, receipt_id: int, challan_line_id: int, reason: str, actor: str) -> None:
+    require_open(conn, receipt_id)
+    old = conn.execute("SELECT * FROM receipt_line WHERE receipt_id=? AND challan_line_id=? "
+                       "AND status='active'", (receipt_id, challan_line_id)).fetchone()
+    if old is None:
+        raise NotFound("that line has not been counted yet", line_id=challan_line_id)
+    conn.execute("UPDATE receipt_line SET status='void', voided_reason=? WHERE id=?",
+                 (reason, old["id"]))
+    audit.append(conn, receipt_id, "line_voided", actor, {
+        "challan_line_id": challan_line_id, "reason": reason,
+        "before": {"counted": old["counted_qty"], "damaged": old["damaged_qty"]}})
+
+
+def set_objection_reason(conn, receipt_id: int, reason: Optional[str], actor: str) -> None:
+    conn.execute("UPDATE receipt SET objection_reason=? WHERE id=?", (reason, receipt_id))
+    audit.append(conn, receipt_id, "objection_reason_set", actor, {"reason": reason or ""})
+
+
+def finalize(conn, receipt_id: int, actor: str) -> bool:
+    """Lock the receipt. Returns False if it was already final (idempotent)."""
+    rec = get_receipt(conn, receipt_id)
+    if rec is None:
+        raise NotFound("receipt not found", receipt_id=receipt_id)
+    if rec["status"] == "final":
+        return False
+    lines = active_lines(conn, receipt_id)
     conn.execute("UPDATE receipt SET status='final', finalized_at=? WHERE id=?",
-                 (finalized_at, receipt_id))
-    conn.commit()
-    conn.close()
+                 (audit.now_iso(), receipt_id))
+    audit.append(conn, receipt_id, "receipt_finalized", actor, {"lines": len(lines)})
+    return True
+
+
+# --- idempotency -----------------------------------------------------------
+def idem_get(conn, key: Optional[str], endpoint: str) -> Optional[dict]:
+    if not key:
+        return None
+    r = conn.execute("SELECT endpoint, response FROM idempotency WHERE key=?", (key,)).fetchone()
+    if r is None:
+        return None
+    if r["endpoint"] != endpoint:
+        raise Conflict("that idempotency key was used for a different request")
+    return json.loads(r["response"])
+
+
+def idem_put(conn, key: Optional[str], endpoint: str, response: dict) -> None:
+    if key:
+        conn.execute("INSERT OR IGNORE INTO idempotency (key,endpoint,response,created_at) "
+                     "VALUES (?,?,?,?)", (key, endpoint, json.dumps(response), audit.now_iso()))
