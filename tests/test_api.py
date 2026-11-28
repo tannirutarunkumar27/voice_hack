@@ -197,6 +197,8 @@ def test_part_shipment_rejected_becomes_objectable_shortage(client):
     assert r["status"] == "saved" and r["line"]["part_ship"] is False
     res = client.post(f"/api/receipt/{rid}/finalize", json={"uncounted": "not_delivered"}).json()
     assert any(d["kind"] == "shortage" and d["item"] == "cement" for d in res["discrepancies"])
+    assert all(d["label"] for d in res["discrepancies"])                # readable names, not codes
+    assert "steel_rod" not in res["note_text"] and "Steel rod" in res["note_text"]
     assert res["objection"]["needs_reason"] is True and res["objection"]["draftable"] is False
     res = client.post(f"/api/receipt/{rid}/objection", json={"reason": "supplier short-supplied"}).json()
     assert res["objection"]["draftable"] is True and res["objection"]["sent"] is False

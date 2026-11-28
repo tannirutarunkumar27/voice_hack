@@ -1,0 +1,12 @@
+{
+  "name": "MaalCheck",
+  "short_name": "MaalCheck",
+  "description": "Speak what arrived at the receiving dock. Asks only what is doubtful.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#e4e7eb",
+  "theme_color": "#1b3fa6",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

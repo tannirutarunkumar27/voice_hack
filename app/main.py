@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 from contextlib import asynccontextmanager
+from urllib.parse import unquote
 from pathlib import Path
 from typing import Optional
 
@@ -44,7 +45,8 @@ async def _db_error(_: Request, exc: db.DbError):
 
 
 def _actor(x_actor: Optional[str]) -> str:
-    name = re.sub(r"[^\w .@-]", "", (x_actor or "storekeeper"))[:40].strip()
+    # The web app sends the name URL-encoded (headers cannot carry Devanagari).
+    name = re.sub(r"[^\w .@\-\u0900-\u097F]", "", unquote(x_actor or "storekeeper"))[:40].strip()
     return name or "storekeeper"
 
 

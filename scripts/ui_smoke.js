@@ -1,0 +1,150 @@
+/* Browser smoke test: drives the real web app end to end and fails loudly.
+
+   Needs Playwright (node) and a running server on a FRESH database:
+
+     MAALCHECK_DB=/tmp/smoke.db uvicorn app.main:app --port 8020 &
+     BASE=http://127.0.0.1:8020 SHOTS=/tmp/shots node scripts/ui_smoke.js
+
+   It types lines instead of speaking (a headless browser has no microphone);
+   everything after the transcript is the real path. */
+const { chromium } = require("playwright");
+const assert = require("assert");
+
+const BASE = process.env.BASE || "http://127.0.0.1:8020";
+const SHOTS = process.env.SHOTS || "";
+let step = 0;
+
+(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "en-IN" });
+  const page = await ctx.newPage();
+  const problems = [];
+  page.on("console", (m) => {
+    if (m.type() === "error" && !/409|Conflict|ERR_INTERNET_DISCONNECTED/.test(m.text())) problems.push("console: " + m.text());
+  });
+  page.on("pageerror", (e) => problems.push("pageerror: " + e.message));
+
+  const shot = async (name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${String(++step).padStart(2, "0")}_${name}.png` }); };
+  const say = async (text) => {
+    if (!(await page.locator("#typed").isVisible())) await page.click("details.type summary");
+    await page.fill("#typed", text);
+    await page.click("form.typed button");
+  };
+  const sheet = () => page.locator(".sheet");
+  const sheetText = async () => (await page.locator(".sheet .q").textContent()).trim();
+  const settle = () => page.waitForTimeout(350);          // let the sheet finish rising
+  const key = async (digits) => { for (const d of digits) await page.click(`.keypad button:text-is("${d}")`); await page.click(".keypad .go"); };
+
+  // ---- home ----
+  await page.goto(BASE + "/");
+  await page.waitForSelector(".delivery");
+  assert.strictEqual(await page.locator(".delivery").count(), 2, "two seeded deliveries");
+  assert.ok(!(await page.locator("#top").textContent()).includes("null"), "no literal 'null' in the top bar");
+  await shot("home");
+
+  // ---- receive: blind count, chained questions ----
+  await page.click('.delivery:has-text("0481")');
+  await page.waitForSelector(".ledger .line");
+  assert.ok(!(await page.locator(".ledger").textContent()).includes("Challan"), "challan quantity hidden until counted");
+
+  await say("cement 98 bag do phate hue");
+  await sheet().waitFor(); await settle(); await shot("question_among");
+  assert.match(await sheetText(), /among the 98/i);
+  await page.click('.sheet .opt:has-text("Among")');
+  await page.waitForSelector('.sheet .q:has-text("part shipment")');
+  await page.click('.sheet .opt:has-text("Part shipment")');
+  await sheet().waitFor({ state: "detached" });
+  const cement = page.locator(".ledger li", { hasText: "Cement" });
+  await cement.locator(".count").waitFor();
+  assert.match(await cement.textContent(), /98[\s\S]*Damaged\s*2[\s\S]*Accepted\s*96/, "cement 98, 2 damaged, 96 accepted");
+  assert.match(await cement.textContent(), /Challan\s*98/, "challan quantity shown once counted");
+
+  // ---- clean line, then correction with the keypad ----
+  await say("steel 40 piece");
+  const steel = page.locator(".ledger li", { hasText: "Steel" });
+  await steel.locator(".mark.clean").waitFor();
+  await steel.locator("button.line").click();
+  await sheet().waitFor(); await settle();
+  await page.click('.keypad button:text-is("⌫")'); await page.click('.keypad button:text-is("⌫")');
+  await key("38");
+  await page.waitForSelector('.sheet .keypad');            // damaged keypad
+  await page.click(".keypad .go");                         // keeps 0 damaged
+  await sheet().waitFor({ state: "detached" });
+  assert.match(await steel.locator(".count").textContent(), /^38$/, "corrected to 38");
+
+  // ---- damage word with no count: keypad, then among-or-extra ----
+  await say("paint das box phate hue");
+  await sheet().waitFor(); await settle();
+  assert.match(await sheetText(), /How many/i, "asks how many are damaged");
+  await key("1");
+  await page.waitForSelector('.sheet .q:has-text("among")');
+  await page.click('.sheet .opt:has-text("Among")');
+  await sheet().waitFor({ state: "detached" });
+  assert.match(await page.locator(".ledger li", { hasText: "Paint" }).textContent(), /Accepted\s*9/);
+
+  // ---- finish, result slip ----
+  await page.click("#finish");
+  await page.waitForSelector(".slip.result");
+  await page.waitForTimeout(600); await shot("result");
+  assert.ok(await page.locator(".stamp svg").count(), "stamp shown");
+  assert.match(await page.locator(".result h2").textContent(), /GRN-\d{5}/);
+  assert.ok((await page.locator(".problem-strip").count()) >= 2, "problems listed");
+  assert.match(await page.locator(".due").textContent(), /Payment due by 20\d\d-\d\d-\d\d/, "eligible supplier gets a due date");
+  assert.ok((await page.locator('a[href$="export.csv"]').getAttribute("href")).includes("/api/receipt/"), "csv link");
+
+  // ---- offline queue: a line spoken with no connection is kept and sent later ----
+  await page.click(".link:has-text('New receipt')");
+  await page.waitForSelector(".delivery");
+  await page.click('.delivery:has-text("0512")');
+  await page.waitForSelector(".ledger .line");
+  await ctx.setOffline(true);
+  await say("pipe pachees piece");
+  await page.waitForSelector('.banner:has-text("waiting")');
+  await shot("offline_queued");
+  await ctx.setOffline(false);
+  await page.locator(".ledger li", { hasText: "PVC" }).locator(".mark.clean").waitFor({ timeout: 15000 });
+
+  // ---- numbers ----
+  await page.click(".top .link:has-text('Back')");
+  await page.click(".link:has-text('Numbers')");
+  await page.waitForSelector(".metrics");
+  assert.match(await page.locator(".metrics").textContent(), /Clean lines later corrected\s*1/, "the corrected clean line is counted");
+  await shot("numbers");
+
+  // ---- new delivery + supplier ----
+  await page.click(".top .link:has-text('Back')");
+  await page.click('button:has-text("New delivery")');
+  await page.waitForSelector("#f-sup");
+  await page.click('button:has-text("Add a supplier")');
+  await page.fill("#s-name", "Ravi Traders");
+  await page.selectOption("#s-size", "small");
+  await page.selectOption("#s-type", "manufacturer");
+  await page.click('button:has-text("Save supplier")');
+  await page.fill("#f-no", "R-77");
+  await page.locator(".item-row input").nth(0).fill("Cement");
+  await page.locator(".item-row input").nth(1).fill("bag");
+  await page.locator(".item-row input").nth(3).fill("20");
+  await page.locator(".item-row input").nth(4).fill("20");
+  await shot("new_delivery_form");
+  await page.click('button:has-text("Save delivery")');
+  await page.waitForSelector('.delivery:has-text("R-77")');
+
+  // ---- CSV import ----
+  await page.click('button:has-text("Import CSV")');
+  await page.setInputFiles("#csv", { name: "d.csv", mimeType: "text/csv", buffer: Buffer.from(
+    "supplier,challan_no,delivery_date,item,unit,ordered_qty,challan_qty\nImport Co,I-1,2026-12-02,Sand,bag,5,5\n") });
+  await page.waitForSelector("text=Imported 1 delivery");
+
+  // ---- Hindi ----
+  await page.click(".top .link:has-text('Back')");
+  await page.click(".top .link:has-text('Settings')");
+  await page.click('button:has-text("हिन्दी")');
+  await page.click(".top .link >> nth=0");
+  await page.waitForSelector(".delivery");
+  assert.ok((await page.locator("#app").textContent()).includes("जो माल आया"), "Hindi tagline shown");
+  await shot("home_hindi");
+
+  await browser.close();
+  assert.deepStrictEqual(problems, [], "no console or page errors: " + problems.join(" | "));
+  console.log("UI smoke test passed");
+})().catch((e) => { console.error("UI SMOKE FAILED:", e.message); process.exit(1); });

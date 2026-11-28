@@ -261,7 +261,8 @@ def build_result(conn, receipt_id: int) -> dict:
         "received_by": rec.get("actor"), "started_at": rec.get("started_at"),
         "finalized_at": rec.get("finalized_at"),
         "receipt_lines": [_saved_payload(l) for l in rlines],
-        "discrepancies": [{"line_id": d.line_id, "item": d.item, "kind": d.kind,
+        "discrepancies": [{"line_id": d.line_id, "item": d.item,
+                           "label": labels.get(d.line_id, d.item), "kind": d.kind,
                            "detail": d.detail} for d in summary.discrepancies],
         "lines_total": summary.total_lines, "lines_asked": summary.lines_asked,
         "uncounted": [{"line_id": l["id"], "label": l["item_label"] or l["item"]}
@@ -288,7 +289,7 @@ def note_text(r: dict) -> str:
     out.append("")
     if r["discrepancies"]:
         out.append("Discrepancies:")
-        out += [f"  * {d['kind']}: {d['item']}: {d['detail']}" for d in r["discrepancies"]]
+        out += [f"  * {d['kind']}: {d['label']}: {d['detail']}" for d in r["discrepancies"]]
     else:
         out.append("No discrepancies. Full quantity accepted.")
     if r["due_date"]["status"] == "determined":
