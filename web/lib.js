@@ -182,6 +182,12 @@ const STR = {
     csv_done_n: "Imported {n} deliveries.", error: "Something went wrong", retry: "Try again",
     login_title: "Enter the PIN", login_help: "This site is protected. Ask the owner for the PIN.",
     login_btn: "Open", login_wrong: "That PIN is not right.", logout: "Lock",
+    learned_title: "Words I learned", learned_help: "Taught by a tap on a question. Remove one if it is wrong.",
+    verify_line: "Check this record", verify_title: "Check a receipt",
+    verify_help: "Enter the check code printed on the receipt note you were sent.",
+    verify_btn: "Check", verify_none: "No sealed record has that code. Check it and try again.",
+    verify_found: "A sealed record exists.", verify_intact: "It is unchanged since it was sealed.",
+    verify_altered: "It has been altered since it was sealed.", verify_code: "Check code",
   },
   hi: {
     tagline: "जो माल आया वो बोलिए। हम सिर्फ़ शक वाली बात पूछेंगे।",
@@ -256,6 +262,12 @@ const STR = {
     error: "कुछ गड़बड़ हुई", retry: "फिर कोशिश करें",
     login_title: "पिन डालें", login_help: "यह साइट सुरक्षित है। पिन मालिक से पूछें।",
     login_btn: "खोलें", login_wrong: "पिन सही नहीं है।", logout: "बंद करें",
+    learned_title: "सीखे हुए शब्द", learned_help: "सवाल पर दबाने से सिखाए गए। गलत हो तो हटा दें।",
+    verify_line: "इस रिकॉर्ड को जाँचें", verify_title: "रसीद जाँचें",
+    verify_help: "आपको भेजे गए नोट पर छपा जाँच कोड डालें।",
+    verify_btn: "जाँचें", verify_none: "इस कोड का कोई सील रिकॉर्ड नहीं मिला। कोड देखकर फिर कोशिश करें।",
+    verify_found: "सील किया हुआ रिकॉर्ड मौजूद है।", verify_intact: "सील होने के बाद कोई बदलाव नहीं हुआ।",
+    verify_altered: "सील होने के बाद इसमें बदलाव हुआ है।", verify_code: "जाँच कोड",
   },
 };
 

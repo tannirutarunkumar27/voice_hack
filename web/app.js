@@ -41,6 +41,14 @@ function setTop({ title, back, noSettings }) {
     noSettings ? null : h("button", { class: "link", type: "button", onclick: showSettings }, t("settings")));
 }
 
+// Disable a button and mark it busy while its request runs, so a second tap cannot
+// send the same thing twice and the person can see something is happening.
+async function guard(button, fn) {
+  if (!button || button.getAttribute("aria-busy") === "true") return;
+  button.setAttribute("aria-busy", "true"); button.disabled = true;
+  try { return await fn(); } finally { button.removeAttribute("aria-busy"); button.disabled = false; }
+}
+
 function removeDock() { const d = $("dock"); if (d) d.remove(); }
 
 function errorText(e) {
@@ -274,6 +282,7 @@ async function submitLine(transcript, alts, ms) {
     alternatives: (alts || []).filter((a) => a && a !== transcript).slice(0, 4),
     ms_to_save: ms != null ? ms : (S.lineT0 ? Date.now() - S.lineT0 : null),
     client_id: uid(),
+    speech_lang: S.speechLang,
   };
   await sendLine(body, S.rid);
 }
@@ -313,6 +322,7 @@ async function flushOutbox() {
 }
 
 function handle(resp, origin) {
+  if (resp.learned_alias) toast(t("learned"));   // whichever way the reply goes on (saved or a follow-up question)
   if (resp.status === "saved") {
     onSaved(resp.line, resp);
     if (resp.said_done) finish(false);           // "steel 40 piece ho gaya": save it, then finish
@@ -325,7 +335,6 @@ function onSaved(line, resp) {
   const i = S.st.lines.findIndex((l) => l.line_id === line.line_id);
   if (i >= 0) S.st.lines[i] = line; else S.st.lines.push(line);
   S.flashId = line.line_id; S.lineT0 = 0;
-  if (resp && resp.learned_alias) toast(t("learned"));
   closeSheetNow();
   renderLedger(); renderTally();
   if (S.st.lines.length >= S.st.challan_lines.length) setHeardText(t("all_counted"));
@@ -338,7 +347,11 @@ function closeSheetNow() {
   document.body.classList.remove("sheet-open");
 }
 function nextPending() {
-  if (S.sheet || !S.pending.length) return;
+  if (S.sheet) return;
+  if (!S.pending.length) {                      // keyboard and screen-reader users land back on Speak
+    if (S.screen === "receive" && R.speak) R.speak.focus({ preventScroll: true });
+    return;
+  }
   const q = S.pending.shift();
   S.sheet = { q }; renderSheet();
 }
@@ -388,6 +401,8 @@ function renderSheet() {
     title = d.title; options = d.options; keypad = sh.keypad || d.keypad;
   }
   const inner = h("div", { class: "inner" }, h("div", { class: "q", role: "alert" }, title));
+  const big = !sh.custom && !keypad ? bigNumber(sh.q) : null;
+  if (big) inner.append(big);
   if (keypad) inner.append(keypadEl(keypad));
   else inner.append(h("div", { class: "opts" }, options.map((o) =>
     h("button", { class: "opt" + (o.primary ? " primary" : ""), type: "button", onclick: o.run }, o.text))));
@@ -397,6 +412,17 @@ function renderSheet() {
   root.replaceChildren(h("div", { class: "sheet", role: "group" }, inner));
   const first = root.querySelector(".opt, .keypad button");
   if (first) first.focus({ preventScroll: true });
+}
+
+// The number we heard, large, with its Hindi word: checked by eye and ear at once.
+const BIGNUM_KINDS = new Set(["confirm_count", "confirm_value", "among_or_extra", "confirm_part_ship"]);
+function bigNumber(q) {
+  const d = (q && q.draft) || {};
+  if (!BIGNUM_KINDS.has(q.kind) || d.counted == null) return null;
+  const showWords = S.speechLang.startsWith("hi") || I18n.lang === "hi";
+  return h("div", { class: "bignum", "aria-hidden": "true" },
+    h("span", { class: "n" }, String(d.counted)),
+    showWords && d.counted_words ? h("span", { class: "w" }, d.counted_words) : null);
 }
 
 function openKeypad(title, initial, onDone, fromOptions) {
@@ -438,9 +464,11 @@ function describe(q) {
         title: t("keypad_title"), initial: "", onDone: (n) => answer(q, { counted: n }, "n" + n) } };
     case "unit_mismatch":
       return { title: t("q_unit", v), options: [
-        { text: `${d.counted} ${unit}`, primary: true, run: () => answer(q, {}, "same") },
-        { text: t("keypad_title"), run: () => openKeypad(t("keypad_title"), "",
-          (n) => answer(q, { counted: n, recount: true }, "n" + n), true) }] };
+        // Typing the real number is the safe default; "same number, other unit" is a
+        // guess (50 kg is not 50 bags), so it is offered but never pre-selected.
+        { text: t("keypad_title"), primary: true, run: () => openKeypad(t("keypad_title"), "",
+          (n) => answer(q, { counted: n, recount: true }, "n" + n), true) },
+        { text: `${d.counted} ${unit}`, run: () => answer(q, {}, "same") }] };
     case "damage_count":
       return { title: t("q_damage_count", v), options: [], keypad: {
         title: t("keypad_title"), initial: "", onDone: (n) => answer(q, { damaged: n, damage_ambiguous: true }, "n" + n) } };
@@ -553,6 +581,8 @@ function svgEl(tag, attrs, ...kids) {
   return el;
 }
 
+const codeOf = (r) => (r.audit && r.audit.check_code ? r.audit.check_code.slice(0, 12) : "");
+
 function stampEl(r, land) {
   const final = r.status === "final";
   const date = (r.finalized_at || "").slice(0, 10);
@@ -567,7 +597,7 @@ function stampEl(r, land) {
       svgEl("text", { x: 100, y: 68, "font-size": 17, "font-weight": 800, stroke: "none" }, t("stamp_hi")),
       svgEl("text", { x: 100, y: 88, "font-size": 12, "font-weight": 700, stroke: "none" }, date),
       svgEl("text", { x: 100, y: 102, "font-size": 11, "font-weight": 700, stroke: "none",
-        "font-family": "ui-monospace, Menlo, Consolas, monospace" }, r.audit.head.slice(0, 12))));
+        "font-family": "ui-monospace, Menlo, Consolas, monospace" }, codeOf(r))));
   return h("div", { class: "stamp" + (land ? " land" : "") + (final ? "" : " open") }, svg);
 }
 
@@ -616,10 +646,12 @@ function renderResult(r, land) {
   } else if (r.objection.needs_reason) {
     const reason = h("input", { class: "input", id: "reason", maxlength: "500", placeholder: t("objection_why"),
       "aria-label": t("objection_why") });
-    objection = h("form", { class: "objection stack", onsubmit: async (e) => {
+    objection = h("form", { class: "objection stack", onsubmit: (e) => {
       e.preventDefault();
-      try { renderResult(await api(`/api/receipt/${r.receipt_id}/objection`, { method: "POST", body: { reason: reason.value } }), false); }
-      catch (err) { showError(err); }
+      return guard(e.target.querySelector('button[type="submit"]'), async () => {
+        try { renderResult(await api(`/api/receipt/${r.receipt_id}/objection`, { method: "POST", body: { reason: reason.value } }), false); }
+        catch (err) { showError(err); }
+      });
     } }, h("h3", {}, t("objection")), reason, h("button", { class: "btn", type: "submit" }, t("draft_btn")));
   }
 
@@ -632,24 +664,25 @@ function renderResult(r, land) {
 
   app.replaceChildren(h("div", { class: "stack" },
     h("section", { class: "slip result" }, stampEl(r, land), h("h2", {}, r.grn_no), meta, table,
-      h("div", { class: "stack", style: "margin-top:16px" }, problems), dueEl, objection,
-      h("p", { class: "small muted", style: "margin-top:16px" }, t("check_code") + " ",
-        h("span", { class: "code" }, r.audit.head.slice(0, 12)), h("br"),
+      h("div", { class: "stack spaced" }, problems), dueEl, objection,
+      h("p", { class: "small muted spaced" }, t("check_code") + " ",
+        h("span", { class: "code" }, codeOf(r) || "-"), h("br"),
         h("span", { class: r.audit.chain_ok ? "" : "chain bad" }, r.audit.chain_ok ? t("chain_ok") : t("chain_bad")))),
     h("div", { class: "row noprint" },
       h("button", { class: "btn grow", type: "button", onclick: () => shareNote(r) }, t("share")),
-      h("a", { class: "btn quiet grow", href: `/api/receipt/${r.receipt_id}/export.csv`, download: "",
-        style: "display:grid;place-items:center;text-decoration:none" }, t("csv")),
+      h("a", { class: "btn quiet grow as-link", href: `/api/receipt/${r.receipt_id}/export.csv`, download: "" }, t("csv")),
       h("button", { class: "btn quiet grow", type: "button", onclick: () => window.print() }, t("print"))),
     h("button", { class: "link noprint", type: "button", onclick: showHome }, t("new_receipt"))));
 }
 
 async function shareNote(r) {
+  // The other side can check the code without any login.
+  const text = r.note_text + (codeOf(r) ? `\n${t("verify_line")}: ${location.origin}/verify.html?c=${codeOf(r)}` : "");
   if (navigator.share) {
-    try { await navigator.share({ title: r.grn_no, text: r.note_text }); return; }
+    try { await navigator.share({ title: r.grn_no, text }); return; }
     catch (e) { if (e && e.name === "AbortError") return; }
   }
-  window.open("https://wa.me/?text=" + encodeURIComponent(r.note_text), "_blank", "noopener");
+  window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
 }
 
 // ---- new delivery, import -------------------------------------------------
@@ -707,8 +740,9 @@ async function showNewDelivery() {
   };
   addRow();
 
-  const form = h("form", { class: "slip form", onsubmit: async (e) => {
+  const form = h("form", { class: "slip form", onsubmit: (e) => {
     e.preventDefault(); err.textContent = "";
+    return guard(e.target.querySelector('button[type="submit"]'), async () => {
     try {
       const body = {
         supplier_id: parseInt(supSel.value, 10), challan_no: no.value, delivery_date: date.value,
@@ -721,6 +755,7 @@ async function showNewDelivery() {
       await api("/api/deliveries", { method: "POST", body });
       showHome();
     } catch (ex) { err.textContent = errorText(ex); }
+    });
   } },
     h("h2", {}, t("new_delivery")),
     h("div", { class: "field" }, h("label", { for: "f-sup" }, t("form_supplier")), supSel),
@@ -797,13 +832,34 @@ function showSettings() {
   const sl = h("select", { class: "input", id: "sl", onchange: () => { S.speechLang = sl.value; store.set("speechLang", S.speechLang); } },
     h("option", { value: "hi-IN" }, "हिन्दी (hi-IN)"), h("option", { value: "en-IN" }, "English (en-IN)"));
   sl.value = S.speechLang;
+  const learned = h("div", { class: "stack" });
   $("app").replaceChildren(h("div", { class: "slip form" },
     h("h2", {}, t("settings")),
     h("div", { class: "field" }, h("label", {}, t("lang")), h("div", { class: "row" }, langBtn("hi", "हिन्दी"), langBtn("en", "English"))),
     h("div", { class: "field" }, h("label", { for: "name" }, t("your_name")), name, h("span", { class: "muted small" }, t("your_name_help"))),
     h("div", { class: "field" }, h("label", { for: "sl" }, t("speech_lang")), sl),
     h("div", { class: "checkrow" }, blind, h("div", {}, h("label", { for: "blind" }, t("blind")), h("div", { class: "muted small" }, t("blind_help")))),
-    h("div", { class: "checkrow" }, tts, h("label", { for: "tts" }, t("read_aloud")))));
+    h("div", { class: "checkrow" }, tts, h("label", { for: "tts" }, t("read_aloud"))),
+    learned));
+  loadLearnedWords(learned);
+}
+
+// Words the app learned from a tap. One wrong tap would otherwise stick for ever.
+async function loadLearnedWords(box) {
+  let items;
+  try { items = await api("/api/items"); } catch (_) { return; }
+  const rows = [];
+  for (const it of items) for (const a of it.aliases) if (a.source === "learned") rows.push({ alias: a.alias, label: it.label });
+  if (!rows.length) { box.replaceChildren(); return; }     // the last word was removed: clear the list
+  box.replaceChildren(h("h2", {}, t("learned_title")), h("p", { class: "muted small" }, t("learned_help")),
+    ...rows.map((r) => h("div", { class: "alias" },
+      h("span", {}, `${r.alias}  ->  ${r.label}`),
+      h("button", { class: "link", type: "button", onclick: async (e) => {
+        await guard(e.currentTarget, async () => {
+          try { await api("/api/aliases/" + encodeURIComponent(r.alias), { method: "DELETE" }); loadLearnedWords(box); }
+          catch (ex) { showError(ex); }
+        });
+      } }, t("form_remove")))));
 }
 
 // ---- login (only when the server has a PIN set) -----------------------------
@@ -816,13 +872,18 @@ function showLogin() {
   const err = h("div", { class: "errlist", role: "alert" });
   const pin = h("input", { class: "input", id: "pin", type: "password", inputmode: "numeric",
     autocomplete: "current-password", maxlength: "64", "aria-label": t("login_title") });
-  $("app").replaceChildren(h("form", { class: "slip form", onsubmit: async (e) => {
-    e.preventDefault(); err.textContent = "";
-    try {
-      await api("/api/login", { method: "POST", body: { pin: pin.value } });
-      loginShown = false;
-      boot();
-    } catch (ex) { err.textContent = ex instanceof ApiError && ex.status === 401 ? t("login_wrong") : errorText(ex); pin.value = ""; }
+  $("app").replaceChildren(h("form", { class: "slip form", onsubmit: (e) => {
+    e.preventDefault(); err.textContent = ""; pin.removeAttribute("aria-invalid");
+    return guard(e.target.querySelector('button[type="submit"]'), async () => {
+      try {
+        await api("/api/login", { method: "POST", body: { pin: pin.value } });
+        loginShown = false;
+        boot();
+      } catch (ex) {
+        err.textContent = ex instanceof ApiError && ex.status === 401 ? t("login_wrong") : errorText(ex);
+        pin.setAttribute("aria-invalid", "true"); pin.value = "";
+      }
+    });
   } },
     h("h2", {}, t("login_title")), h("p", { class: "muted" }, t("login_help")),
     h("div", { class: "field" }, h("label", { for: "pin" }, t("login_title")), pin),

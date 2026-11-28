@@ -36,7 +36,7 @@ def answer(client, rid, q, kind_answered=None, **over):
 # --- basics ----------------------------------------------------------------
 def test_health_and_deliveries(client):
     h = client.get("/api/health").json()
-    assert h["status"] == "ok" and h["audit_chain_ok"] is True
+    assert h["status"] == "ok" and "audit_events" in h
     d = client.get("/api/deliveries").json()
     assert len(d) == 2 and d[0]["line_count"] >= 2
 
@@ -223,9 +223,10 @@ def test_audit_log_refuses_edits_and_detects_tampering(client, tmp_path):
     con.execute("UPDATE event SET payload='{\"x\":1}' WHERE id=2")
     con.commit()
     con.close()
-    v = client.get("/api/audit/verify").json()
+    v = client.get("/api/audit/verify").json()                       # the full walk finds it
     assert v["ok"] is False and v["broken_at"] == 2
-    assert client.get("/api/health").json()["audit_chain_ok"] is False
+    # ...and so does the receipt's own, much cheaper, check
+    assert client.get(f"/api/receipt/{rid}/result").json()["audit"]["chain_ok"] is False
 
 
 # --- deliveries, suppliers, import ----------------------------------------

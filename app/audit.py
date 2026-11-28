@@ -93,3 +93,45 @@ def events_for(conn: sqlite3.Connection, receipt_id: int) -> list[dict]:
         d["payload"] = json.loads(d["payload"])
         out.append(d)
     return out
+
+
+def verify_receipt(conn: sqlite3.Connection, receipt_id: int) -> dict:
+    """Check only this receipt's events, in time proportional to their number.
+
+    Each event is re-hashed from its own stored fields, and its prev_hash must be
+    the row_hash of the event just before it in the whole log. That catches an
+    edited or deleted event belonging to this receipt without re-reading every
+    other receipt. The full walk stays available as verify() (GET /api/audit/verify)."""
+    rows = conn.execute(
+        "SELECT id, ts, receipt_id, kind, actor, payload, prev_hash, row_hash "
+        "FROM event WHERE receipt_id=? ORDER BY id", (receipt_id,)).fetchall()
+    for r in rows:
+        expect = _hash(r["prev_hash"], r["ts"], r["receipt_id"], r["kind"], r["actor"], r["payload"])
+        if expect != r["row_hash"]:
+            return {"ok": False, "events": len(rows), "broken_at": r["id"]}
+        before = conn.execute("SELECT row_hash FROM event WHERE id=?", (r["id"] - 1,)).fetchone()
+        want_prev = before["row_hash"] if before else GENESIS
+        if r["prev_hash"] != want_prev:
+            return {"ok": False, "events": len(rows), "broken_at": r["id"]}
+    return {"ok": True, "events": len(rows), "broken_at": None}
+
+
+def finalize_code(conn: sqlite3.Connection, receipt_id: int) -> Optional[str]:
+    """The receipt's check code: the hash of its finalize event. Unlike the head of
+    the whole log it never changes after the receipt is sealed, so the code printed
+    on a shared note still matches the record next week."""
+    row = conn.execute(
+        "SELECT row_hash FROM event WHERE receipt_id=? AND kind='receipt_finalized' "
+        "ORDER BY id DESC LIMIT 1", (receipt_id,)).fetchone()
+    return row["row_hash"] if row else None
+
+
+def find_by_code(conn: sqlite3.Connection, code: str) -> Optional[int]:
+    """Receipt id for a (prefix of a) check code, or None. Needs 8+ hex characters."""
+    code = (code or "").strip().lower()
+    if len(code) < 8 or any(c not in "0123456789abcdef" for c in code):
+        return None
+    row = conn.execute(
+        "SELECT receipt_id FROM event WHERE kind='receipt_finalized' AND row_hash LIKE ? "
+        "ORDER BY id DESC LIMIT 1", (code + "%",)).fetchone()
+    return row["receipt_id"] if row else None

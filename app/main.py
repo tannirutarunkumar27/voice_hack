@@ -39,11 +39,28 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="MaalCheck", version=VERSION, lifespan=lifespan)
 
 
+# Everything the page loads comes from this origin; nothing inline, nothing framed.
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; "
+       "connect-src 'self'; manifest-src 'self'; worker-src 'self'; font-src 'self'; "
+       "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+
+
+@app.middleware("http")
+async def _security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("Content-Security-Policy", CSP)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Permissions-Policy", "microphone=(self), camera=(), geolocation=()")
+    return response
+
+
 @app.middleware("http")
 async def _gate(request: Request, call_next):
     """With MAALCHECK_PIN set, the API needs the session cookie."""
     path = request.url.path
-    if auth.required() and path.startswith("/api/") and path not in auth.PUBLIC_PATHS:
+    if (auth.required() and path.startswith("/api/") and path not in auth.PUBLIC_PATHS
+            and not path.startswith(auth.PUBLIC_PREFIXES)):
         if not auth.valid(request.cookies.get(auth.COOKIE)):
             return JSONResponse(status_code=401, content={"error": "login required", "login": True})
     return await call_next(request)
@@ -99,11 +116,11 @@ def logout():
 # --- health ----------------------------------------------------------------
 @app.get("/api/health")
 def health():
+    # Cheap on purpose: hosts ping this every few seconds. The full log walk is
+    # GET /api/audit/verify; each receipt checks its own events when it is shown.
     with db.read() as conn:
-        conn.execute("SELECT 1").fetchone()
-        chain = audit.verify(conn)
-    return {"status": "ok", "version": VERSION, "audit_chain_ok": chain["ok"],
-            "audit_events": chain["events"]}
+        n = conn.execute("SELECT COUNT(*) FROM event").fetchone()[0]
+    return {"status": "ok", "version": VERSION, "audit_events": n}
 
 
 # --- deliveries, suppliers, items -----------------------------------------
@@ -252,6 +269,26 @@ def receipt_audit(receipt_id: int):
         if db.get_receipt(conn, receipt_id) is None:
             raise db.NotFound("receipt not found", receipt_id=receipt_id)
         return {"events": audit.events_for(conn, receipt_id), "chain": audit.verify(conn)}
+
+
+@app.get("/api/verify/{code}")
+def verify_code(code: str):
+    """Public: lets the other side check a receipt's code. Reveals no quantities."""
+    with db.read() as conn:
+        return service.verify_code(conn, code)
+
+
+@app.get("/api/export/utterances.json")
+def export_utterances():
+    with db.read() as conn:
+        return service.export_utterances(conn)
+
+
+@app.delete("/api/aliases/{alias}")
+def remove_alias(alias: str, x_actor: Optional[str] = Header(None)):
+    with db.tx() as conn:
+        db.remove_alias(conn, alias, _actor(x_actor))
+    return {"removed": alias}
 
 
 @app.get("/api/audit/verify")

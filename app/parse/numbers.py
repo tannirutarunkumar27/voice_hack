@@ -419,3 +419,30 @@ def parse_number(text: str) -> ParsedNumber:
     else:
         conf = 0.85
     return ParsedNumber(r.value, conf, (r.start, r.end))
+
+
+# --- numbers back to Hindi words (for "did you hear 98?" confirmations) ------------
+# Showing the heard number as large digits AND as a word lets a person check it
+# with eyes and ear at once. The words are the same table the parser reads, so
+# parse_number(to_hindi_words(n)) == n is tested for every n up to 99,999.
+_DEV_PRIMARY: dict[int, str] = {}
+for _line in _TABLE.strip().splitlines():
+    _n, _dev, _rom = (p.strip() for p in _line.split("|"))
+    _DEV_PRIMARY.setdefault(int(_n), _dev.split()[0])
+_DEV_PRIMARY[6] = "छह"          # the table lists the visarga spelling first
+
+
+def to_hindi_words(n: Optional[int]) -> str:
+    """Devanagari words for 0 <= n < 100,000; '' when out of range."""
+    if n is None or n < 0 or n >= 100_000:
+        return ""
+    if n < 100:
+        return _DEV_PRIMARY[n]
+    if n < 1000:
+        h, rem = divmod(n, 100)
+        out = ("सौ" if h == 1 else _DEV_PRIMARY[h] + " सौ") if rem == 0 else \
+              (("एक सौ" if h == 1 else _DEV_PRIMARY[h] + " सौ") + " " + _DEV_PRIMARY[rem])
+        return out
+    th, rem = divmod(n, 1000)
+    head = _DEV_PRIMARY[th] + " हज़ार"
+    return head if rem == 0 else head + " " + to_hindi_words(rem)

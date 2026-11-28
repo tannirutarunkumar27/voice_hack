@@ -15,6 +15,8 @@ Speakers can be held out: tune on some, report on the rest.
     python scripts/measure.py                    # all speakers
     python scripts/measure.py --test B,C         # report only held-out speakers
     python scripts/measure.py --file my.json     # your recorded utterances
+    curl localhost:8000/api/export/utterances.json > field.json
+    python scripts/measure.py --file field.json  # real sessions, hi-IN vs en-IN
     python scripts/measure.py --json             # machine-readable
 
 NB: the bundled file is TYPED and synthetic. Only real recordings (several
@@ -35,12 +37,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-# run against a throwaway database so measuring never touches real data
-os.environ["MAALCHECK_DB"] = os.path.join(tempfile.mkdtemp(), "measure.db")
-
 from app import db, service                                  # noqa: E402
 from app.decide import decide                                 # noqa: E402
-from app.match import match_utterance                         # noqa: E402
+from app.match import ChallanLine, match_utterance                         # noqa: E402
 from app.parse.utterance import parse_utterance               # noqa: E402
 
 DEFAULT = ROOT / "seed" / "utterances.json"
@@ -56,19 +55,36 @@ def wilson_upper(errors: int, n: int, z: float = 1.96) -> float:
     return (centre + half) / denom
 
 
+def _lines_from_spec(raw: list[dict]) -> list[ChallanLine]:
+    return [ChallanLine(line_id=l["line_id"], item=l["item"], ordered_qty=l["ordered_qty"],
+                        challan_qty=l["challan_qty"], unit=l["unit"],
+                        unit_price=l.get("unit_price") or 0.0, received=False,
+                        label=l.get("label") or l["item"]) for l in raw]
+
+
 def run(spec: dict, test_speakers: set[str] | None) -> dict:
-    db.init_db(force_seed=True)
-    with db.read() as conn:
-        lines = service.challan_lines(conn, spec["challan_id"], receipt_id=0)
-        amap = db.alias_map(conn)
+    """Replay a spec. The bundled file names a seeded challan (needs the database,
+    which main() points at a throwaway file); a field log carries its own."""
+    embedded = {k: _lines_from_spec(v) for k, v in spec.get("challans", {}).items()}
+    amap = dict(spec.get("aliases", {}))
+    lines = None
+    if "challan_id" in spec:
+        db.init_db(force_seed=True)
+        with db.read() as conn:
+            lines = service.challan_lines(conn, spec["challan_id"], receipt_id=0)
+            amap = {**db.alias_map(conn), **amap}
 
     rows = []
     for u in spec["utterances"]:
         if test_speakers and u.get("speaker") not in test_speakers:
             continue
-        texts = [u["transcript"]] + u.get("alternatives", [])
+        line_set = embedded.get(u.get("challan")) if u.get("challan") else lines
+        if line_set is None:
+            continue
+        alts = u.get("alternatives", [])
+        texts = alts if alts and alts[0] == u["transcript"] else [u["transcript"]] + alts
         parsed = parse_utterance(u["transcript"], texts)
-        mr = match_utterance(parsed, lines, amap)
+        mr = match_utterance(parsed, line_set, amap)
         d = decide(parsed, mr)
 
         if d.needs_question:
@@ -88,8 +104,8 @@ def run(spec: dict, test_speakers: set[str] | None) -> dict:
                 verdict = "missed ask"
             else:
                 verdict = "saved ok"
-        rows.append({"speaker": u.get("speaker"), "transcript": u["transcript"],
-                     "verdict": verdict,
+        rows.append({"speaker": u.get("speaker"), "speech_lang": u.get("speech_lang"),
+                     "transcript": u["transcript"], "verdict": verdict,
                      "question": d.question.kind if d.needs_question else None})
     return summarise(rows)
 
@@ -120,6 +136,8 @@ def main() -> None:
 
     spec = json.loads(Path(args.file).read_text(encoding="utf-8"))
     held = {s.strip() for s in args.test.split(",") if s.strip()} or None
+    if "challan_id" in spec:                   # never touch a real database while measuring
+        os.environ["MAALCHECK_DB"] = os.path.join(tempfile.mkdtemp(), "measure.db")
     out = run(spec, held)
 
     if args.json:
@@ -142,7 +160,16 @@ def main() -> None:
     print(f"    95% upper bound on the silent-error rate: {out['silent_error_rate_upper_95']:.1%}")
     print(f"  missed questions       : {out['missed_asks']}")
     print(f"  needless questions     : {out['needless_asks']}  (friction)")
-    print("\n  NB: typed, synthetic transcripts. Not evidence about real speech.\n")
+    langs = sorted({r["speech_lang"] for r in out["rows"] if r.get("speech_lang")})
+    for lang in langs:                         # hi-IN against en-IN, from a field log
+        sub = summarise([r for r in out["rows"] if r.get("speech_lang") == lang])
+        print(f"  [{lang}] lines {sub['lines']}, questions {sub['questions']}, silent errors "
+              f"{sub['silent_errors']} (95% upper bound {sub['silent_error_rate_upper_95']:.1%})")
+    if "challan_id" in spec:
+        print("\n  NB: typed, synthetic transcripts. Not evidence about real speech.\n")
+    else:
+        print("\n  Field log: truth is what a person finally confirmed. A line saved clean and")
+        print("  corrected later counts as a silent error.\n")
 
 
 if __name__ == "__main__":

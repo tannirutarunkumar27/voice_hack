@@ -46,5 +46,5 @@ def grn_csv(result: dict, item_codes: dict[int, str]) -> str:
             item_codes.get(l["line_id"], l["item"]), l["label"], l["unit"],
             l["ordered_qty"], l["challan_qty"], l["counted_qty"], l["damaged_qty"],
             l["accepted_qty"], ";".join(flags_by_line.get(l["line_id"], [])),
-            result.get("received_by"), result["audit"]["head"][:12]]])
+            result.get("received_by"), (result["audit"].get("check_code") or "")[:12]]])
     return buf.getvalue()

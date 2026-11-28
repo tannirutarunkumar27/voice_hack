@@ -86,6 +86,7 @@ class LineIn(BaseModel):
     forced_line_id: Optional[int] = None
     ms_to_save: Optional[int] = Field(default=None, ge=0, le=600_000)
     client_id: Optional[str] = Field(default=None, max_length=64)
+    speech_lang: Optional[str] = Field(default=None, max_length=10)   # hi-IN / en-IN, for field logs
 
     @field_validator("alternatives")
     @classmethod

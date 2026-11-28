@@ -110,9 +110,16 @@ def add_line(conn, receipt_id: int, req: LineIn, actor: str) -> dict:
     decision = decide(u, mr)
     if decision.needs_question:
         resp = _question_payload(conn, receipt_id, decision, req.transcript, actor)
+        outcome, line_id = decision.question.kind, decision.question.line_id
     else:
         db.save_line(conn, receipt_id, decision.saved, req.ms_to_save, actor, req.client_id)
         resp = {"status": "saved", "line": _saved_payload(decision.saved)}
+        outcome, line_id = "saved", decision.saved.line_id
+    # What the engine heard, kept so real speech can be scored later (export_utterances).
+    audit.append(conn, receipt_id, "utterance", actor, {
+        "transcript": req.transcript[:300], "alternatives": [a[:300] for a in req.alternatives[:4]],
+        "speech_lang": req.speech_lang, "outcome": outcome, "line_id": line_id,
+        "forced": req.forced_line_id is not None})
     resp["learned_alias"] = learned
     resp["said_done"] = u.said_done
     db.idem_put(conn, req.client_id, endpoint, resp)
@@ -249,7 +256,8 @@ def build_result(conn, receipt_id: int) -> dict:
     reason = rec.get("objection_reason") or ""
     obj = build_objection(summary, sup["name"], challan["challan_no"],
                           date.fromisoformat(challan["delivery_date"]), reason=reason)
-    chain = audit.verify(conn)
+    chain = audit.verify_receipt(conn, receipt_id)
+    check_code = audit.finalize_code(conn, receipt_id)
     data_ok = True
     if rec["status"] == "final":
         sealed = [e["payload"].get("lines_digest") for e in audit.events_for(conn, receipt_id)
@@ -279,7 +287,7 @@ def build_result(conn, receipt_id: int) -> dict:
                       "note": obj.note, "body_text": obj.body_text,
                       "supplier_copy": obj.supplier_copy, "sent": obj.sent, "reason": obj.reason},
         "audit": {"chain_ok": chain["ok"] and data_ok, "events": chain["events"],
-                  "head": chain["head"], "lines_match": data_ok},
+                  "check_code": check_code, "lines_match": data_ok},
     }
     result["note_text"] = note_text(result)
     return result
@@ -302,7 +310,8 @@ def note_text(r: dict) -> str:
         out.append("No discrepancies. Full quantity accepted.")
     if r["due_date"]["status"] == "determined":
         out += ["", f"Payment due by {r['due_date']['date']} ({r['due_date']['basis']})."]
-    out += ["", f"Record check code: {r['audit']['head'][:12]}"]
+    if r["audit"].get("check_code"):
+        out += ["", f"Record check code: {r['audit']['check_code'][:12]}"]
     return "\n".join(out)
 
 
@@ -426,3 +435,67 @@ def metrics(conn) -> dict:
         "note": "ms values include speaking time. corrections_of_clean_lines counts "
                 "lines saved without a question that a person later fixed.",
     }
+
+
+# --- verification by the other side ------------------------------------------
+def verify_code(conn, code: str) -> dict:
+    """What a supplier may learn from a check code: that a sealed record exists and
+    that it still matches. Deliberately minimal: no quantities, no names."""
+    rid = audit.find_by_code(conn, code)
+    if rid is None:
+        return {"found": False}
+    res = build_result(conn, rid)
+    return {"found": True, "grn_no": res["grn_no"], "challan_no": res["challan_no"],
+            "delivery_date": res["delivery_date"], "sealed_at": res["finalized_at"],
+            "intact": res["audit"]["chain_ok"], "lines": res["lines_total"],
+            "problems": len(res["discrepancies"])}
+
+
+# --- field log: real speech, scored by the same harness ------------------------
+def export_utterances(conn) -> dict:
+    """Every spoken line with what a person finally confirmed, in the format
+    scripts/measure.py reads. The truth for a line is its final counted values;
+    `should_ask` is true when the line was questioned OR later corrected, so a
+    line saved clean and then fixed shows up as a silent error when replayed.
+
+    This is how real speech gets measured: use the app on a phone, then run
+    `curl .../api/export/utterances.json > field.json` and
+    `python scripts/measure.py --file field.json`."""
+    import json as _json
+    events = [dict(r) for r in conn.execute(
+        "SELECT receipt_id, kind, actor, payload FROM event "
+        "WHERE kind IN ('utterance','line_corrected') ORDER BY id")]
+    corrected = set()
+    last: dict[tuple, dict] = {}
+    for e in events:
+        p = _json.loads(e["payload"])
+        if e["kind"] == "line_corrected":
+            corrected.add((e["receipt_id"], p["challan_line_id"]))
+        elif p.get("line_id") is not None and p.get("outcome") != "already_counted":
+            last[(e["receipt_id"], p["line_id"])] = {**p, "actor": e["actor"]}
+
+    challans: dict[str, list] = {}
+    out = []
+    for (rid, line_id), u in last.items():
+        rec = db.get_receipt(conn, rid)
+        final = next((r for r in db.active_lines(conn, rid) if r["challan_line_id"] == line_id), None)
+        if rec is None or final is None:
+            continue
+        key = str(rec["challan_id"])
+        if key not in challans:
+            data = db.get_challan(conn, rec["challan_id"])
+            challans[key] = [{"line_id": l["id"], "item": l["item"], "label": l["item_label"],
+                              "ordered_qty": l["ordered_qty"], "challan_qty": l["challan_qty"],
+                              "unit": l["unit"], "unit_price": l["unit_price"]} for l in data["lines"]]
+        was_corrected = (rid, line_id) in corrected
+        out.append({
+            "speaker": u["actor"], "speech_lang": u.get("speech_lang"), "challan": key,
+            "transcript": u["transcript"], "alternatives": [u["transcript"]] + u.get("alternatives", []),
+            "expect_item": final["item"], "expect_counted": final["counted_qty"],
+            "expect_damaged": final["damaged_qty"],
+            "should_ask": bool(final["asked"]) or was_corrected,
+            "why": "corrected later" if was_corrected else ("asked" if final["asked"] else "clean")})
+    aliases = {a["alias_norm"]: a["canonical"] for a in
+               conn.execute("SELECT alias_norm, canonical FROM item_alias")}
+    return {"_note": "Field log. Truth = what a person finally confirmed.",
+            "challans": challans, "aliases": aliases, "utterances": out}

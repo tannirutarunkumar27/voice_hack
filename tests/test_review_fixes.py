@@ -146,3 +146,18 @@ def test_unreadable_reading_is_not_shown_as_none(client):
     q = say(client, rid, "steel kuch piece", alternatives=["steel kuch piece", "steel 40 piece"])
     assert q["kind"] == "which_reading"
     assert not any("None" in o for o in q["options"]) and any("not clear" in o for o in q["options"])
+
+
+# ---- security headers and the public verify page --------------------------------------
+@pytest.mark.parametrize("path", ["/", "/app.js", "/verify.html", "/api/health"])
+def test_security_headers_are_on_every_response(client, path):
+    h = client.get(path).headers
+    csp = h["content-security-policy"]
+    assert "default-src 'self'" in csp and "frame-ancestors 'none'" in csp and "'unsafe-inline'" not in csp
+    assert h["x-content-type-options"] == "nosniff" and h["referrer-policy"] == "no-referrer"
+
+
+def test_verify_page_is_served_without_login(client, monkeypatch):
+    monkeypatch.setenv("MAALCHECK_PIN", "4821")
+    assert client.get("/verify.html").status_code == 200
+    assert client.get("/verify.js").status_code == 200

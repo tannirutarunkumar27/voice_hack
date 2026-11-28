@@ -40,6 +40,7 @@ Voice needs a secure page: `https://`, or `http://localhost`. Over plain `http:/
 - Tap any counted line to correct it. Nothing is overwritten: the old value is kept and the change is logged.
 - Finishing with items never counted asks, then records them as **not delivered** (a shortage) rather than leaving them out.
 - Works on a bad connection: lines spoken offline wait on the phone and send later. Every line carries an id, so a retry can never save it twice.
+- When a question is about a number, the heard number is shown large with its Hindi word (*98, अट्ठानवे*), so it can be checked by eye and ear.
 - Hindi and English interface, light and dark.
 
 **What it asks** (`app/decide.py`)
@@ -61,14 +62,15 @@ A clean, matching, ordinary line saves with no question.
 
 **The record**
 - Receipt note (`GRN-00001`), problems, readable item names.
-- **Audit log:** every change is an event, each holding the hash of the one before, and SQLite refuses edits and deletes to it. The counted quantities are sealed into the finalize event, so changing them later shows as *"This record has been altered"*. This is tamper-**evident**, not tamper-proof: someone who controls the database file could rebuild the chain. The check code printed on the receipt is the head hash; sharing it with the other side is what closes that gap.
+- **Audit log:** every change is an event, each holding the hash of the one before, and SQLite refuses edits and deletes to it. The counted quantities are sealed into the finalize event, so changing them later shows as *"This record has been altered"*. This is tamper-**evident**, not tamper-proof: someone who controls the database file could rebuild the chain.
+- **Check code, for the other side.** Finishing a receipt gives it a code (the hash of its sealing event). It never changes afterwards, goes out with the WhatsApp note, and the supplier can paste it at `/verify.html` (no login) to see that a sealed record exists and is unchanged. It reveals no quantities or names. Because the supplier holds a code the database owner cannot quietly re-issue, this is what closes the "owner rebuilds the chain" gap, as long as the code is kept.
 - Share on WhatsApp, download CSV (formula-safe), print.
 - **Objection draft:** only from recorded problems, needs a reason, never sent by the app.
 - **Payment due date:** only for an eligible supplier (micro or small, not a trader, with a Udyam number and registration date); otherwise "not determined" with the reason. The date can only move earlier. It is information, not legal advice, and it cannot verify Udyam.
 
 **Set-up**
 - Create suppliers and deliveries in the app, or import a CSV (all rows validated first; one bad row rejects the file).
-- Items have aliases. When a person says which item a new word means, the app remembers it.
+- Items have aliases. When a person says which item a new word means, the app remembers it. One wrong tap would stick, so **Settings** lists the learned words with a remove button.
 
 ## How the parsing works
 
@@ -88,13 +90,22 @@ python scripts/measure.py --file mine.json
 
 On the bundled 43 labelled lines: **0 silent errors** (a wrong item, count or damage value saved without a question), **0 missed questions**, 28 lines questioned, 15 saved clean. The 95% upper bound on the silent-error rate is **8.2%**: zero errors in 43 tries only bounds the true rate, it does not prove zero.
 
-**Those 43 lines are typed and synthetic, and deliberately full of traps.** The 35% "saved clean" is a property of that test set, not of real receipts. A claim about speech needs real recordings from several speakers, some in noise, run through the same script. The app also keeps live counters (the **Numbers** screen): questions per receipt, and *clean lines later corrected*, the closest real signal of a wrong value saved without a question.
+**Those 43 lines are typed and synthetic, and deliberately full of traps.** The 35% "saved clean" is a property of that test set, not of real receipts. A claim about speech needs real recordings from several speakers, some in noise, run through the same script.
+
+**Collecting real data is built in.** Every spoken line is logged with the engine's alternatives and the speech language (`hi-IN` or `en-IN`). After a session on a phone:
+
+```bash
+curl http://localhost:8000/api/export/utterances.json > field.json
+python scripts/measure.py --file field.json
+```
+
+The truth for each line is what a person finally confirmed; a line saved clean and later corrected counts as a **silent error**. The report splits `hi-IN` from `en-IN`, which is the comparison the research could not settle. (If `MAALCHECK_PIN` is set, add `-b` with the session cookie or run it on the server.) The app also keeps live counters (the **Numbers** screen): questions per receipt, and *clean lines later corrected*, the closest real signal of a wrong value saved without a question.
 
 ## Tests
 
 ```bash
 pip install -r requirements-dev.txt
-pytest                                   # 167 tests: parser, asks, API, audit tamper detection, auth, imports
+pytest                                   # 247 tests: parser (all 100,000 numbers round-trip), asks, API, audit, auth, imports, design tokens and contrast
 ```
 
 Browser test (drives the real app in Chromium, including offline and Hindi; needs Playwright for node):
@@ -104,15 +115,18 @@ MAALCHECK_DB=/tmp/smoke.db uvicorn app.main:app --port 8020 &
 BASE=http://127.0.0.1:8020 node scripts/ui_smoke.js
 ```
 
-A headless browser has no microphone, so the test types lines. Voice itself has not been tested on a real phone.
+A headless browser has no microphone, so the test types lines. Voice itself has not been tested on a real phone. The page is served with a strict Content-Security-Policy (no inline script or style), so the browser test also fails on any policy violation.
 
 ## Known limits
 
 - **Voice needs the internet on Chrome for Android.** Chrome's recogniser is server-based. On-device recognition is reported to be desktop-only; whether it works for Hindi on Android is unconfirmed. The offline queue keeps *typed and already-heard* lines safe; it does not make speech work offline.
-- **Real-speech accuracy is unknown**, including how Chrome writes Hindi numbers (digits, Devanagari or Roman).
+- **Real-speech accuracy is unknown**, including how Chrome writes Hindi numbers. Two rounds of research found **no documentation or verbatim sample** of Chrome's `hi-IN` or `en-IN` number output, so the parser accepts every plausible form (ASCII and Devanagari digits, Devanagari words, Roman words, English words). The field log above is how to find out.
+- **Recognition hints are not used.** Chrome's `phrases` biasing appears to need on-device recognition and has only been shown for `en-US`; the old grammar API does nothing. Silent errors are caught *around* the recogniser instead: blind count, all alternatives, and questions.
 - **No Tally XML.** Its Receipt Note layout could not be verified without a sample from a real Tally. The CSV uses plain column names to map once.
 - Hindi numbers 0 to 99 and the scale words are covered; regional variants are not.
 - Free hosting sleeps when idle and loses the database on restart (see `render.yaml`).
+- **Spoken text is stored.** The audit log keeps what the engine heard (text, not audio) so real speech can be scored. Delete the database to remove it.
+- The PIN lockout counts attempts per client address; behind a single proxy that is shared, so five wrong PINs lock everyone out for a minute. There are no per-person accounts.
 - The payment-date panel covers the Act's basic 15 and 45 day rules only.
 
 ## Repository
@@ -124,8 +138,9 @@ seed/      demo deliveries and 43 labelled test lines
 scripts/   measure.py (accuracy), ui_smoke.js (browser test)
 tests/     pytest
 deck/      pitch deck (python deck/build_deck.py)
-docs/      DESIGN.md, SPRINT_PLAN.md, DEMO.md (3 minute script), RESEARCH_SYNTHESIS.md
-reports/ research_notes/   the research behind the number grammar, offline design and dock needs
+docs/      DESIGN.md (the idea), DESIGN_SYSTEM.md (tokens, components, audit), SPRINT_PLAN.md,
+           DEMO.md (3 minute script), RESEARCH_SYNTHESIS.md, REVIEW_ROUND2.md
+reports/ research_notes/   two research rounds: dock needs and number grammar; voice repair and Chrome numbers
 ```
 
 ## Demo (3 minutes)

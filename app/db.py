@@ -13,8 +13,10 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import random
 import re
 import sqlite3
+from datetime import datetime, timedelta, timezone
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator, Optional
@@ -170,6 +172,7 @@ def init_db(force_seed: bool = False) -> None:
         if n == 0 or force_seed:
             _seed(c)
         _seed_items(c)
+        prune_idempotency(c)
 
 
 def _seed_items(conn: sqlite3.Connection) -> None:
@@ -284,6 +287,18 @@ def upsert_item(conn, canonical: str, label: str, unit: Optional[str],
     audit.append(conn, None, "item_saved", actor,
                  {"item": canonical, "label": label, "aliases_added": added})
     return next(i for i in list_items(conn) if i["canonical"] == canonical)
+
+
+def remove_alias(conn, alias: str, actor: str) -> None:
+    """Forget a word a person taught the app. Built-in (seed) words stay."""
+    n = normalize(alias)
+    row = conn.execute("SELECT canonical, source FROM item_alias WHERE alias_norm=?", (n,)).fetchone()
+    if row is None:
+        raise NotFound("no such word", alias=alias)
+    if row["source"] == "seed":
+        raise Conflict("built-in words cannot be removed", alias=alias)
+    conn.execute("DELETE FROM item_alias WHERE alias_norm=?", (n,))
+    audit.append(conn, None, "alias_removed", actor, {"alias": n, "item": row["canonical"]})
 
 
 def alias_map(conn) -> dict[str, str]:
@@ -516,7 +531,17 @@ def idem_get(conn, key: Optional[str], endpoint: str) -> Optional[dict]:
     return json.loads(r["response"])
 
 
+IDEM_KEEP_DAYS = 7
+
+
 def idem_put(conn, key: Optional[str], endpoint: str, response: dict) -> None:
     if key:
         conn.execute("INSERT OR IGNORE INTO idempotency (key,endpoint,response,created_at) "
                      "VALUES (?,?,?,?)", (key, endpoint, json.dumps(response), audit.now_iso()))
+        if random.random() < 0.02:                 # keep the table from growing for ever
+            prune_idempotency(conn)
+
+
+def prune_idempotency(conn, days: int = IDEM_KEEP_DAYS) -> int:
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(timespec="milliseconds")
+    return conn.execute("DELETE FROM idempotency WHERE created_at < ?", (cutoff,)).rowcount

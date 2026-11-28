@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 from typing import Iterable, Optional
 
 from app.match import ChallanLine, MatchResult
+from app.parse.numbers import to_hindi_words
 from app.parse.utterance import Utterance, canonical_unit
 
 # Above this rupee value for a single line, always confirm the count even if it
@@ -81,7 +82,8 @@ class Decision:
 
 def _draft(line: Optional[ChallanLine], counted, damaged, answered, ctx=None, extra=None) -> dict:
     """Everything the client must send back to resume the question chain."""
-    d = {"counted": counted, "damaged": damaged, "answered": sorted(answered)}
+    d = {"counted": counted, "damaged": damaged, "answered": sorted(answered),
+         "counted_words": to_hindi_words(counted)}
     if line is not None:
         d["line_id"] = line.line_id
     if ctx:

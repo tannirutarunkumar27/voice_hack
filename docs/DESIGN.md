@@ -16,7 +16,7 @@ Indian trade runs on carbon-copy challan books: white top copy, yellow and pink 
 | Blue ink | Anything the person entered or confirmed |
 | Violet stamp | The receipt is final, with its check code |
 
-Colour never carries meaning alone: every state also has a word and an icon-free text label.
+Colour never carries meaning alone: every state also has a word.
 
 ## Tokens
 
@@ -75,4 +75,4 @@ Motion: the stamp lands once, and the question sheet slides up when a question a
 
 ## Quality floor
 
-48 px minimum touch targets, visible keyboard focus, `aria-live` for the transcript and questions, contrast of at least 4.5:1, works from 320 px wide, dark mode follows the phone.
+48 px minimum touch targets, visible keyboard focus, `aria-live` for the transcript and questions, works from 320 px wide, dark mode follows the phone. Contrast was first only claimed; when measured it failed in 8 places (see `DESIGN_SYSTEM.md`). It is now fixed and enforced by `tests/test_design_tokens.py` (4.5:1 for text, 3:1 for input borders and focus rings, both themes).

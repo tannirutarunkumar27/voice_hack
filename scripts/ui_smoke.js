@@ -103,12 +103,34 @@ let step = 0;
   assert.ok((await page.locator(".problem-strip").count()) >= 2, "problems listed");
   assert.match(await page.locator(".due").textContent(), /Payment due by 20\d\d-\d\d-\d\d/, "eligible supplier gets a due date");
   assert.ok((await page.locator('a[href$="export.csv"]').getAttribute("href")).includes("/api/receipt/"), "csv link");
+  const checkCode = (await page.locator(".result .code").textContent()).trim();
+  assert.match(checkCode, /^[0-9a-f]{12}$/, "a stable check code is shown");
+
+  // ---- the other side checks the code: a fresh browser context, so no login cookie ----
+  const outsider = await (await browser.newContext({ viewport: { width: 390, height: 700 } })).newPage();
+  await outsider.goto(`${BASE}/verify.html?c=${checkCode}`);
+  await outsider.waitForSelector("text=A sealed record exists");
+  assert.ok(await outsider.locator("text=unchanged since it was sealed").count(), "intact record reported");
+  await outsider.screenshot({ path: SHOTS ? `${SHOTS}/verify.png` : undefined });
+  await outsider.fill("#code", "deadbeefdeadbeef"); await outsider.click('button[type="submit"]');
+  await outsider.waitForSelector("text=No sealed record has that code");
+  await outsider.context().close();
 
   // ---- offline queue: a line spoken with no connection is kept and sent later ----
   await page.click(".link:has-text('New receipt')");
   await page.waitForSelector(".delivery");
   await page.click('.delivery:has-text("0512")');
   await page.waitForSelector(".ledger .line");
+  await say("plate das box");                                   // an unknown word for the tiles
+  await sheet().waitFor(); await settle();
+  await page.click('.sheet .opt:has-text("Floor tiles")');
+  await page.waitForSelector('.toast:has-text("Remembered")');   // the app learned 'plate' (shown with the follow-up question)
+  await page.waitForSelector('.sheet .q:has-text("challan says 60")');
+  assert.strictEqual((await page.locator(".bignum .n").textContent()).trim(), "10", "heard number shown large");
+  assert.ok((await page.locator(".bignum .w").textContent()).includes("दस"), "and as a Hindi word");
+  await shot("big_number");
+  await page.click('.sheet .opt:has-text("Yes, 10")');
+  await sheet().waitFor({ state: "detached" });
   await ctx.setOffline(true);
   await say("pipe pachees piece");
   await page.waitForSelector('.banner:has-text("waiting")');
@@ -150,6 +172,9 @@ let step = 0;
   // ---- Hindi ----
   await page.click(".top .link:has-text('Back')");
   await page.click(".top .link:has-text('Settings')");
+  await page.waitForSelector('.alias:has-text("plate")');
+  await page.click('.alias:has-text("plate") button');
+  await page.waitForSelector('.alias:has-text("plate")', { state: "detached" });
   await page.click('button:has-text("हिन्दी")');
   await page.click(".top .link >> nth=0");
   await page.waitForSelector(".delivery");
