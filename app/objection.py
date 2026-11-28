@@ -51,7 +51,7 @@ def build_objection(
             body_text="", reason="", draftable=False,
             note="A stated reason is required before an objection can be drafted.")
 
-    lines = "\n".join(f"  - {d.item}: {d.detail}" for d in flagged)
+    lines = "\n".join(f"  - {d.label or d.item}: {d.detail}" for d in flagged)
     body = (
         f"To: {supplier_name}\n"
         f"Subject: Objection on goods received against challan {challan_no} "

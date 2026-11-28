@@ -22,6 +22,7 @@ class Discrepancy:
     item: str
     kind: str
     detail: str
+    label: str = ""
 
 
 @dataclass
@@ -39,35 +40,31 @@ class ReceiptSummary:
 def build_summary(lines: list[ReceiptLine]) -> ReceiptSummary:
     discs: list[Discrepancy] = []
     for ln in lines:
+        name = ln.label or ln.item
         if ln.counted_qty < ln.challan_qty:
             discs.append(Discrepancy(
-                ln.line_id, ln.item, "shortage",
-                f"challan {ln.challan_qty} {ln.unit}, received {ln.counted_qty} "
+                ln.line_id, ln.item, "shortage", label=name, detail=f"challan {ln.challan_qty} {ln.unit}, received {ln.counted_qty} "
                 f"({ln.challan_qty - ln.counted_qty} short)"))
         elif ln.counted_qty > ln.challan_qty:
             discs.append(Discrepancy(
-                ln.line_id, ln.item, "excess",
-                f"challan {ln.challan_qty} {ln.unit}, received {ln.counted_qty} "
+                ln.line_id, ln.item, "excess", label=name, detail=f"challan {ln.challan_qty} {ln.unit}, received {ln.counted_qty} "
                 f"({ln.counted_qty - ln.challan_qty} excess)"))
 
         if ln.damaged_qty > 0:
             discs.append(Discrepancy(
-                ln.line_id, ln.item, "damage",
-                f"{ln.damaged_qty} {ln.unit} damaged; accepted {ln.accepted_qty}"))
+                ln.line_id, ln.item, "damage", label=name, detail=f"{ln.damaged_qty} {ln.unit} damaged; accepted {ln.accepted_qty}"))
 
         if ln.challan_qty < ln.ordered_qty:
             if ln.part_ship is False:
                 # Receiver says this was NOT an agreed part shipment: the
                 # supplier short-supplied against the order. Objection-eligible.
                 discs.append(Discrepancy(
-                    ln.line_id, ln.item, "shortage",
-                    f"ordered {ln.ordered_qty}, challan lists only "
+                ln.line_id, ln.item, "shortage", label=name, detail=f"ordered {ln.ordered_qty}, challan lists only "
                     f"{ln.challan_qty} ({ln.ordered_qty - ln.challan_qty} short "
                     f"of the order; receiver did not agree a part shipment)"))
             else:
                 discs.append(Discrepancy(
-                    ln.line_id, ln.item, "part_shipment",
-                    f"ordered {ln.ordered_qty}, this challan {ln.challan_qty} "
+                ln.line_id, ln.item, "part_shipment", label=name, detail=f"ordered {ln.ordered_qty}, this challan {ln.challan_qty} "
                     f"(part shipment, balance pending)"))
 
     return ReceiptSummary(

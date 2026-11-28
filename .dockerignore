@@ -1,8 +1,15 @@
 __pycache__/
 *.pyc
 *.db
+*.db-*
 .git/
 .pytest_cache/
 tests/
+scripts/
+deck/
+docs/
+reports/
+research_notes/
 venv/
 .venv/
+node_modules/

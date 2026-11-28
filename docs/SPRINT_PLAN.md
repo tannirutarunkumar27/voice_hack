@@ -80,3 +80,23 @@ P0 load is about 27 h against about 12 h of safe capacity, so **P0 does not all 
 | 29 Nov afternoon | Real utterances, review, freeze |
 | 29 Nov evening | Fresh-clone test, video |
 | 30 Nov | Buffer; submit before 11:59 pm |
+
+
+## Status on 28 Nov (end of day)
+
+| Item | Result |
+|---|---|
+| Compositional number parser, ambiguous tokens removed | Done. Researched 0-99 table, scales and fractions; 0 spelling collisions, tested |
+| Audit log, edit and undo | Done. Hash chain, SQLite triggers, quantities sealed at finish |
+| Idempotency keys | Done |
+| Delivery management API, CSV import | Done (all-or-nothing) |
+| Item catalogue and learned aliases | Done |
+| Exports | CSV done. **Tally XML cut**: layout unverifiable without a sample from a real Tally |
+| Metrics endpoint, stricter harness | Done. Held-out speakers, Wilson bound |
+| Frontend redesign, offline queue, keypad | Done. Verified in a real browser, including offline and Hindi |
+| Pinned requirements, Docker hardening | Done. Image itself not built here (no Docker daemon); start command verified |
+| Code review and fixes | Done. 10 findings, all fixed, each with a regression test |
+| Optional PIN login | Done (promoted from P1 after the review) |
+| Vosk offline recogniser | Not started (P2, after submission) |
+
+Still needed from the owner: real utterances from several speakers, a conversation with a storekeeper, the recorded video, the live deploy (set `MAALCHECK_PIN` first) and the submission.

@@ -3,6 +3,9 @@ services:
     build: .
     ports:
       - "8000:8000"
+    environment:
+      # Leave empty for no login; set a PIN for anything reachable from the internet.
+      MAALCHECK_PIN: ${MAALCHECK_PIN:-}
     volumes:
       - maalcheck_data:/data
 

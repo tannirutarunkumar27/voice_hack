@@ -114,6 +114,7 @@ def add_line(conn, receipt_id: int, req: LineIn, actor: str) -> dict:
         db.save_line(conn, receipt_id, decision.saved, req.ms_to_save, actor, req.client_id)
         resp = {"status": "saved", "line": _saved_payload(decision.saved)}
     resp["learned_alias"] = learned
+    resp["said_done"] = u.said_done
     db.idem_put(conn, req.client_id, endpoint, resp)
     return resp
 
@@ -249,6 +250,12 @@ def build_result(conn, receipt_id: int) -> dict:
     obj = build_objection(summary, sup["name"], challan["challan_no"],
                           date.fromisoformat(challan["delivery_date"]), reason=reason)
     chain = audit.verify(conn)
+    data_ok = True
+    if rec["status"] == "final":
+        sealed = [e["payload"].get("lines_digest") for e in audit.events_for(conn, receipt_id)
+                  if e["kind"] == "receipt_finalized"]
+        if sealed and sealed[-1] and sealed[-1] != db.lines_digest(conn, receipt_id):
+            data_ok = False                       # quantities edited after the receipt was sealed
     has_objectable = any(d.kind in OBJECTION_KINDS for d in summary.discrepancies)
     result = {
         "status": rec["status"],
@@ -262,7 +269,7 @@ def build_result(conn, receipt_id: int) -> dict:
         "finalized_at": rec.get("finalized_at"),
         "receipt_lines": [_saved_payload(l) for l in rlines],
         "discrepancies": [{"line_id": d.line_id, "item": d.item,
-                           "label": labels.get(d.line_id, d.item), "kind": d.kind,
+                           "label": d.label or labels.get(d.line_id, d.item), "kind": d.kind,
                            "detail": d.detail} for d in summary.discrepancies],
         "lines_total": summary.total_lines, "lines_asked": summary.lines_asked,
         "uncounted": [{"line_id": l["id"], "label": l["item_label"] or l["item"]}
@@ -271,7 +278,8 @@ def build_result(conn, receipt_id: int) -> dict:
         "objection": {"draftable": obj.draftable, "needs_reason": has_objectable and not reason.strip(),
                       "note": obj.note, "body_text": obj.body_text,
                       "supplier_copy": obj.supplier_copy, "sent": obj.sent, "reason": obj.reason},
-        "audit": {"chain_ok": chain["ok"], "events": chain["events"], "head": chain["head"]},
+        "audit": {"chain_ok": chain["ok"] and data_ok, "events": chain["events"],
+                  "head": chain["head"], "lines_match": data_ok},
     }
     result["note_text"] = note_text(result)
     return result
@@ -334,6 +342,9 @@ def import_csv(conn, text: str, actor: str) -> dict:
     for n, raw in enumerate(reader, start=2):
         if n - 1 > MAX_CSV_ROWS:
             raise db.DbError(f"CSV has more than {MAX_CSV_ROWS} rows")
+        if None in raw:                           # more cells than headers
+            errors.append({"row": n, "error": "this row has more cells than the header has columns"})
+            continue
         row = {(k or "").strip().lower(): (v or "").strip() for k, v in raw.items()}
         try:
             line = ChallanLineIn(

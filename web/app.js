@@ -313,7 +313,10 @@ async function flushOutbox() {
 }
 
 function handle(resp, origin) {
-  if (resp.status === "saved") onSaved(resp.line, resp);
+  if (resp.status === "saved") {
+    onSaved(resp.line, resp);
+    if (resp.said_done) finish(false);           // "steel 40 piece ho gaya": save it, then finish
+  }
   else if (resp.status === "question") openQuestion(resp, origin);
   else if (resp.status === "done") finish(false);
 }
@@ -803,6 +806,30 @@ function showSettings() {
     h("div", { class: "checkrow" }, tts, h("label", { for: "tts" }, t("read_aloud")))));
 }
 
+// ---- login (only when the server has a PIN set) -----------------------------
+let loginShown = false;
+function showLogin() {
+  if (loginShown) return;
+  loginShown = true;
+  removeDock(); closeSheetNow();
+  setTop({ title: t("app_name"), noSettings: true });
+  const err = h("div", { class: "errlist", role: "alert" });
+  const pin = h("input", { class: "input", id: "pin", type: "password", inputmode: "numeric",
+    autocomplete: "current-password", maxlength: "64", "aria-label": t("login_title") });
+  $("app").replaceChildren(h("form", { class: "slip form", onsubmit: async (e) => {
+    e.preventDefault(); err.textContent = "";
+    try {
+      await api("/api/login", { method: "POST", body: { pin: pin.value } });
+      loginShown = false;
+      boot();
+    } catch (ex) { err.textContent = ex instanceof ApiError && ex.status === 401 ? t("login_wrong") : errorText(ex); pin.value = ""; }
+  } },
+    h("h2", {}, t("login_title")), h("p", { class: "muted" }, t("login_help")),
+    h("div", { class: "field" }, h("label", { for: "pin" }, t("login_title")), pin),
+    err, h("button", { class: "btn block", type: "submit" }, t("login_btn"))));
+  pin.focus();
+}
+
 // ---- boot ------------------------------------------------------------------
 function registerWorker() {
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
@@ -810,6 +837,7 @@ function registerWorker() {
   }
 }
 
+let bootedOnce = false;
 async function boot() {
   I18n.set(I18n.detect());
   Session.actor = store.get("actor", "");
@@ -817,10 +845,18 @@ async function boot() {
   S.speechLang = store.get("speechLang", "hi-IN");
   S.tts = store.get("tts", false);
   registerWorker();
-  window.addEventListener("online", () => { S.online = true; updateBanner(); flushOutbox(); });
-  window.addEventListener("offline", () => { S.online = false; updateBanner(); });
-  setInterval(flushOutbox, 6000);
+  if (!bootedOnce) {
+    window.addEventListener("online", () => { S.online = true; updateBanner(); flushOutbox(); });
+    window.addEventListener("offline", () => { S.online = false; updateBanner(); });
+  }
+  if (!bootedOnce) { setInterval(flushOutbox, 6000); bootedOnce = true; }
   updateBanner();
+  Session.onLogin = showLogin;
+
+  try {
+    const sess = await api("/api/session");
+    if (sess.auth_required && !sess.authed) return showLogin();
+  } catch (_) { /* offline: carry on, the shell and the outbox still work */ }
 
   const rid = store.get("rid", null);
   if (rid) {                                     // pick up an unfinished receipt after a reload

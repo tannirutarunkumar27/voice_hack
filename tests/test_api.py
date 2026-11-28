@@ -4,17 +4,6 @@ receiving flow, the audit log, imports, exports and the safety rules."""
 import sqlite3
 
 import pytest
-from fastapi.testclient import TestClient
-
-from app import db
-from app.main import app
-
-
-@pytest.fixture()
-def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("MAALCHECK_DB", str(tmp_path / "test.db"))
-    db.init_db(force_seed=True)
-    return TestClient(app)
 
 
 def start(client, challan_id=1):

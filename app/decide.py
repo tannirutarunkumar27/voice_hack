@@ -30,7 +30,7 @@ from dataclasses import dataclass, field
 from typing import Iterable, Optional
 
 from app.match import ChallanLine, MatchResult
-from app.parse.utterance import Utterance
+from app.parse.utterance import Utterance, canonical_unit
 
 # Above this rupee value for a single line, always confirm the count even if it
 # matches the challan. Set so ordinary bulk lines save silently and only an
@@ -130,6 +130,8 @@ def decide(
     # --- the same words can be read two ways (or alternatives disagree) ---
     if len(u.readings) > 1 and "which_reading" not in answered:
         def label(r) -> str:
+            if r.qty is None:
+                return "Count not clear (I will ask for it)"
             text = f"{r.qty} {mr.line.unit}"
             return text + (f", {r.damaged} damaged" if r.damaged is not None else "")
         return Decision(question=Question(
@@ -189,7 +191,7 @@ def decide_line(
         ))
 
     # --- spoken unit differs from the challan unit ("50 kilo" vs "bag") ---
-    if (spoken_unit and line.unit and spoken_unit != line.unit
+    if (spoken_unit and line.unit and canonical_unit(spoken_unit) != canonical_unit(line.unit)
             and "unit_mismatch" not in answered):
         return Decision(question=Question(
             kind="unit_mismatch",

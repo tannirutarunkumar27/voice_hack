@@ -65,7 +65,7 @@ def _title_slide(c: canvas.Canvas) -> None:
         y -= 24
     c.setFillColor(OK)
     c.setFont("Helvetica-Bold", 13)
-    c.drawString(MX, 70, "No API keys · browser speech · FastAPI + SQLite · 77 tests passing")
+    c.drawString(MX, 70, "No API keys · browser speech · FastAPI + SQLite · 167 tests passing")
     _footer(c, 1)
 
 
@@ -150,16 +150,16 @@ def build() -> None:
             ("fg", "The app matches it to the delivery challan's open lines and decides:"),
             ("ok", "Clean, cheap, matching line -> saved silently, no interruption."),
             ("warn", "Doubtful or costly -> one question: which item? among or extra? short? costly line?"),
-            ("fg", "Finish -> receipt note, discrepancy list, unsent objection draft, working payment due date."),
+            ("fg", "Finish -> receipt note, problem list, unsent objection draft, payment due date, and a tamper-evident record."),
         ],
-        note="Quantities kept separate (ordered/challan/counted/damaged/accepted) so a part shipment is never a false shortage. Logic is deterministic server-side code — no LLM in the path.")
+        note="Count is blind: the challan quantity stays hidden until counted. Quantities are kept separate, so a part shipment is never a false shortage. Logic is deterministic code, no LLM.")
     c.showPage()
 
     _slide(c, 5, "Why it stands up", "Discipline, measured — not novelty",
         [
             ("muted", "Voice receiving already exists: Honeywell/Lucas in warehouses, ArgusAI in a hackathon. We say so."),
             ("ok", "Our edge: count blind, compare to the challan, ask only when unsure or expensive, and never let a draft push the payment date later."),
-            ("ok", "Measured: on our test set, 0 wrong values saved without a question; ~75% of lines still save silently."),
+            ("ok", "Measured on 43 typed, synthetic lines: 0 wrong values saved without a question (95% upper bound 8.2%). Real speech is not measured yet."),
             ("fg", "The MSMED due date shows only for eligible MSME suppliers, and a one-tap objection never buys the buyer time."),
         ],
         note="Savings are presented as break-even + measured time vs typing, not an unproven rupee headline.")
@@ -167,7 +167,7 @@ def build() -> None:
 
     _slide(c, 6, "What it depends on", "Keyless by design",
         [
-            ("fg", "Browser Web Speech API for speech-to-text (vendor STT, needs network + a modern browser)."),
+            ("fg", "Browser Web Speech API for speech-to-text. On Chrome for Android it needs the internet; typed entry and an offline queue cover the gaps."),
             ("fg", "FastAPI + SQLite in one Docker image. Our own parser, matcher and ask-engine. No paid API keys."),
             ("warn", "Known limits: browser STT varies by device; confidence is unreliable; phrase biasing unsupported on Android Chrome."),
             ("warn", "The MSMED panel is informational scaffolding, not legal advice; a keyless prototype can't verify Udyam."),
@@ -188,7 +188,7 @@ def build() -> None:
     _slide(c, 8, "The ask", "Speak what arrived",
         [
             ("ok", "A storekeeper without a warehouse system speaks what arrived; the app questions only what's doubtful and leaves a record both sides can check."),
-            ("fg", "Built solo in three days. Keyless. 77 tests. Live demo + measurement ready."),
+            ("fg", "Built solo in three days. Keyless. 167 tests. Live demo and measurement ready."),
             ("accent", "github.com/tannirutarunkumar27/voice_hack"),
         ],
         note="Thank you.")

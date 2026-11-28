@@ -48,7 +48,8 @@ _UNITS = {
     "bori": "bag", "bora": "bag", "bag": "bag", "bags": "bag", "sack": "bag",
     "dabba": "box", "dabbe": "box", "box": "box", "boxes": "box",
     "carton": "box", "cartons": "box", "peti": "box",
-    "piece": "pc", "pieces": "pc", "pcs": "pc", "pc": "pc", "nag": "pc",
+    "piece": "pc", "pieces": "pc", "pcs": "pc", "pc": "pc", "nag": "pc", "nos": "pc",
+    "each": "pc", "unit": "pc", "units": "pc",
     "kg": "kg", "kilo": "kg", "kilos": "kg", "kilogram": "kg",
     "quintal": "quintal", "ton": "ton", "tonne": "ton", "tan": "ton",
     "meter": "m", "metre": "m", "meters": "m", "foot": "ft", "feet": "ft",
@@ -68,6 +69,7 @@ _STOP = {
     "aur", "and", "also", "bhi", "kuch", "kitne", "total", "count", "alag",
     "extra", "upar", "alawa", "among", "of", "the", "is", "are", "in",
     "mila", "mile", "aaya", "aaye", "aya", "aye", "wala", "wali", "number",
+    "done", "finish", "finished", "khatam", "hogaya", "hogya", "gya",
     "है", "हैं", "हुए", "हुई", "हुआ", "और", "में", "से", "का", "की", "के", "अलग",
 }
 
@@ -105,6 +107,7 @@ class Utterance:
     damage_phrase: Optional[str] = None
     damage_ambiguous: bool = False
     is_done: bool = False
+    said_done: bool = False          # a real line that also ended with "ho gaya"
     notes: list[str] = field(default_factory=list)
     readings: list[Reading] = field(default_factory=list)
 
@@ -113,15 +116,41 @@ class Utterance:
         return bool(self.damage_phrase) and self.damaged is None
 
 
+_DONE_RE = re.compile(
+    r"(?<!\w)(?:" + "|".join(re.escape(w) for w in sorted(_DONE_WORDS, key=len, reverse=True)) + r")(?!\w)")
+
+
+def has_done_phrase(text: str) -> bool:
+    """The finish phrase appears as whole words somewhere in the text."""
+    return bool(_DONE_RE.search((text or "").lower()))
+
+
 def is_done(text: str) -> bool:
-    low = (text or "").lower()
-    return any(w in low for w in _DONE_WORDS)
+    """True only when the finish phrase is the whole message ("ho gaya").
+
+    "steel 40 piece ho gaya" is a real line followed by a finish phrase: it must
+    be saved, not swallowed, so a message that also contains a number is not
+    'done'. (parse_utterance flags it with said_done instead.)"""
+    return has_done_phrase(text) and not find_numbers(text or "")
 
 
 def _is_damage(tok: str) -> bool:
     if tok.isascii():
         return _skeleton(tok) in _DAMAGE_SK
     return _dev_norm(tok) in _DAMAGE_DN
+
+
+def canonical_unit(text: Optional[str]) -> str:
+    """Fold typed units ("Bags", "PCS", "bori", "nos") onto the canonical set so a
+    challan unit and a spoken unit are compared like with like."""
+    if not text:
+        return ""
+    raw = " ".join(text.split())
+    for cand in (raw.lower(), raw.lower().rstrip("s")):
+        hit = _UNITS.get(cand) or _UNITS_DN.get(_dev_norm(cand))
+        if hit:
+            return hit
+    return raw.lower()
 
 
 def _unit_of(tok: str) -> Optional[str]:
@@ -211,6 +240,7 @@ def parse_utterance(text: str, alternatives: Optional[list[str]] = None) -> Utte
     if is_done(text):
         u.is_done = True
         return u
+    u.said_done = has_done_phrase(text)
 
     a = _analyse(text)
     primary = a.readings[0]

@@ -10,6 +10,14 @@ background noise if you can.
 - If deploying the live link, **wake it first** (free tier sleeps).
 - Have the mic working; do one practice run of each spoken line.
 
+## What changed since this script was first written
+- The challan quantity is hidden until a line is counted (blind count). Mention it: it is why the count is real.
+- After "among the 98" the app asks one more thing (the challan lists 98 but 100 were ordered: part shipment or supplier short?). Answer "Part shipment".
+- Tap a counted line to correct it with the keypad. Do this once on camera: a real repair is more convincing than a perfect run.
+- Finishing with an item uncounted asks first. Leave paint uncounted on purpose to show it become a shortage.
+- Switch to Hindi in Settings for five seconds.
+- Show **Numbers**: questions per receipt, and "clean lines later corrected".
+
 ## Shot list
 
 **0:00–0:20 — The problem (talking head or voiceover over the dock)**

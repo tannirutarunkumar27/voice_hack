@@ -1,133 +1,133 @@
-# MaalCheck — बोलकर माल चेक करें
+# MaalCheck
 
-**Speak what arrived. We question only what's doubtful, and leave a record both sides can check.**
+**Speak what arrived. We ask only what is doubtful, and keep a record both sides can check.**
 
-A keyless, phone-friendly voice check for a receiving dock. A storekeeper opens
-an expected delivery and *speaks* what arrived in Hindi/Hinglish
-("cement pachaas bori, do phati hui"). MaalCheck matches the speech to the
-delivery challan and purchase order, **questions only the doubtful or costly
-line**, and produces a receipt note, a shortage/damage list, an unsent
-objection draft, and a working payment due date (shown only for eligible MSME
-suppliers).
+A voice receiving check for a small business's goods inward dock (a factory, a distributor, a builder's store). The storekeeper opens a delivery and speaks each line in Hindi, Hinglish or English: *"cement pachaas bori, do phate hue"*. MaalCheck matches it to the challan, saves clean lines without interrupting, and asks one short question only when something is doubtful or costly. At the end it produces a receipt note, a list of problems, an unsent objection draft, and a payment due date (only where the supplier is eligible).
 
-- **Theme:** Livelihoods and small business.
-- **The problem (to confirm with storekeepers):** goods are counted by hand while
-  unloading and typed in later, so shortages and damage are missed or reported
-  too late to act on.
-- **User / payer:** the storekeeper uses it; a small manufacturer, distributor or
-  builder pays for the record.
+Theme: **Livelihoods and small business**. No API keys, no accounts, starts with one command.
 
-## Honest positioning
+## What this is not
 
-This is **not** a rival-free idea. Voice receiving exists in enterprise products
-(Honeywell, Lucas) and in at least one hackathon prototype (ArgusAI). Savings are
-**unproven estimates** — pitch break-even and *measured* results, not a headline.
-What is defensible is the **discipline**: count blind, compare to the challan,
-ask only when uncertain or expensive, and **never let a draft push the payment
-date later**.
+- **Not new.** Voice goods-receipt exists in warehouse products and in at least one other hackathon project (ArgusAI). The claim here is narrower: a phone-based, keyless check for a dock with no warehouse system, built around *when to ask*.
+- **Not proven to save money.** The savings are unmeasured. Nobody has yet timed it against typing on real receipts.
+- **Not tested on real speech yet.** Every accuracy number below comes from typed, synthetic transcripts. See [Measurement](#measurement).
 
 ## Run it
 
-No secret keys. Speech recognition runs in the browser (Web Speech API).
-
 ```bash
-docker build -t maalcheck .
-docker run -p 8000:8000 maalcheck
+docker build -t maalcheck . && docker run -p 8000:8000 maalcheck
 ```
 
-Then open `http://localhost:8000` (use Chrome on Android/desktop for voice; a
-typed fallback works everywhere).
+Open `http://localhost:8000` in **Chrome** (Android or desktop) for voice. A typed box works in any browser.
 
-Local dev without Docker:
+Without Docker:
 
 ```bash
 pip install -r requirements.txt
-uvicorn app.main:app --reload
+uvicorn app.main:app
 ```
 
-## How it works
+**Protect a public deployment.** Set `MAALCHECK_PIN=1234` (any PIN) and every API call needs a login. Left unset, there is no login, which is right for a laptop and wrong for the internet. The audit log's "who" is a name the user types; it is advisory, not an identity.
 
-```
-spoken line
-   -> parse_utterance   (Hindi/Hinglish numbers, unit, damage, correction)
-   -> match_utterance   (to the OPEN lines of this challan; near-twins -> ask)
-   -> decide            (save silently, OR raise one question)
-   -> receipt + discrepancy list + objection draft + due date
-```
+Voice needs a secure page: `https://`, or `http://localhost`. Over plain `http://192.168…` the browser blocks the microphone; use the typed box or an HTTPS tunnel.
 
-The decision logic is server-side and deterministic (no LLM in the path), so it
-is inspectable and testable. The browser only captures speech and renders cards.
+## What it does
 
-### The ask-engine (`app/decide.py`)
+**At the dock**
+- Tap or hold to speak. All of the speech engine's alternative transcripts go to the server, which parses each and asks if they disagree about a number.
+- **Blind count:** the challan quantity stays hidden until a line is counted, so the number heard is a real count, not a nod to the paper. Setting to turn it off.
+- Questions appear as a sheet with big answers and a keypad. Answers chain: a corrected count is checked against the challan again.
+- Tap any counted line to correct it. Nothing is overwritten: the old value is kept and the change is logged.
+- Finishing with items never counted asks, then records them as **not delivered** (a shortage) rather than leaving them out.
+- Works on a bad connection: lines spoken offline wait on the phone and send later. Every line carries an id, so a retry can never save it twice.
+- Hindi and English interface, light and dark.
 
-A line is **saved silently** only when it is clean, cheap and matching. It raises
-exactly one question when any of these hold:
+**What it asks** (`app/decide.py`)
 
-| Trigger | Question |
+| Question | When |
 |---|---|
-| No / ambiguous item match | which item? (tap choices) |
-| Quantity unreadable | enter the count (keypad) |
-| Damage present, among-vs-extra unknown | are the damaged units among the count, or extra? |
-| Counted ≠ challan quantity | confirm the shortage/excess |
-| Challan < ordered | part shipment (not a shortage)? |
-| Line value above the high-value bar | confirm this costly line |
+| Which item? | No match, or two items sound alike, or the item is not on this challan |
+| Already counted | That line was counted; offers a correction |
+| Which reading? | The words can be read two ways (*"sau do phate"*: 102, or 100 with 2 damaged) or the engine's alternatives disagree |
+| How many? | The count was not clear |
+| Unit | You said kilo, the challan counts in bags |
+| How many damaged? | A damage word with no count (never saved as zero) |
+| Among or extra? | Damage and count given, nothing says whether the damaged ones are included |
+| Is that right? | Counted differs from the challan |
+| Part shipment, or supplier short? | The challan lists less than was ordered |
+| Confirm | The line is above a high-value limit |
 
-### Quantities are kept separate
+A clean, matching, ordinary line saves with no question.
 
-`ordered` (PO) · `challan` · `counted` · `damaged` · `accepted` are distinct, so a
-**part shipment is never mistaken for a shortage**. `accepted = counted − damaged`.
+**The record**
+- Receipt note (`GRN-00001`), problems, readable item names.
+- **Audit log:** every change is an event, each holding the hash of the one before, and SQLite refuses edits and deletes to it. The counted quantities are sealed into the finalize event, so changing them later shows as *"This record has been altered"*. This is tamper-**evident**, not tamper-proof: someone who controls the database file could rebuild the chain. The check code printed on the receipt is the head hash; sharing it with the other side is what closes that gap.
+- Share on WhatsApp, download CSV (formula-safe), print.
+- **Objection draft:** only from recorded problems, needs a reason, never sent by the app.
+- **Payment due date:** only for an eligible supplier (micro or small, not a trader, with a Udyam number and registration date); otherwise "not determined" with the reason. The date can only move earlier. It is information, not legal advice, and it cannot verify Udyam.
 
-### MSMED due date (`app/legal.py`) — narrow and gated
+**Set-up**
+- Create suppliers and deliveries in the app, or import a CSV (all rows validated first; one bad row rejects the file).
+- Items have aliases. When a person says which item a new word means, the app remembers it.
 
-A due date is shown **only** for a protected MSME: micro/small, not a trader, with
-a Udyam number and a registration date on file. Anything missing →
-**"not determined"** (a keyless prototype cannot verify Udyam). The working due
-date is the **earliest** applicable limit, and an invariant guarantees it can only
-ever move *earlier* — drafting an objection never pushes it out. Objection drafts
-are built only from recorded discrepancies, require a stated reason, stay unsent,
-and never mention "days gained."
+## How the parsing works
 
-## Measurement (the honesty differentiator)
+No language model and no keys: rules you can read and test.
+
+- `app/parse/numbers.py`: a number grammar for Hindi, Hinglish and English. The 0 to 99 words are looked up (they are irregular), hundreds, thousands, lakh and crore are composed, and *dedh, dhai, sava, sadhe, paune* are handled (*"sadhe teen sau"* = 350). Spelling variants and Devanagari are matched. Anything that is not a whole number (a bare *"dedh"*) or looks like an ordinary word (*"so"*, *"no"*, *"tin"*) is **not read**, so the app asks.
+- `app/parse/utterance.py`: finds the item, quantity, unit and damage **by position**, because speech engines emit no commas. The damage count is the number nearest the damage word.
+- `app/match.py`: matches against the open lines of *this* challan only, which keeps the answer set tiny.
+
+## Measurement
 
 ```bash
-python scripts/measure.py
+python scripts/measure.py                 # all speakers
+python scripts/measure.py --test C,D      # only held-out speakers
+python scripts/measure.py --file mine.json
 ```
 
-Replays labelled utterances (`seed/utterances.json`) through the real pipeline and
-reports **silent errors** (wrong value saved without a question — target 0),
-**questions per line**, and **missed questions**. The seed figures are on *typed*
-transcripts; record real audio and feed the ASR output through the same harness
-before quoting a number in the deck.
+On the bundled 43 labelled lines: **0 silent errors** (a wrong item, count or damage value saved without a question), **0 missed questions**, 28 lines questioned, 15 saved clean. The 95% upper bound on the silent-error rate is **8.2%**: zero errors in 43 tries only bounds the true rate, it does not prove zero.
+
+**Those 43 lines are typed and synthetic, and deliberately full of traps.** The 35% "saved clean" is a property of that test set, not of real receipts. A claim about speech needs real recordings from several speakers, some in noise, run through the same script. The app also keeps live counters (the **Numbers** screen): questions per receipt, and *clean lines later corrected*, the closest real signal of a wrong value saved without a question.
 
 ## Tests
 
 ```bash
-pytest
+pip install -r requirements-dev.txt
+pytest                                   # 167 tests: parser, asks, API, audit tamper detection, auth, imports
 ```
 
-Covers number parsing, utterance splitting, item matching, the ask-engine, the
-MSMED due-date invariant (date only moves earlier; part-shipment ≠ shortage), the
-objection discipline, and an end-to-end API flow.
+Browser test (drives the real app in Chromium, including offline and Hindi; needs Playwright for node):
 
-## Demo script
+```bash
+MAALCHECK_DB=/tmp/smoke.db uvicorn app.main:app --port 8020 &
+BASE=http://127.0.0.1:8020 node scripts/ui_smoke.js
+```
 
-1. Open delivery **CH-2026-0481** (Shakti Cement & Steel — small manufacturer).
-2. Say **"cement 98 bag, do phate hue"** → MaalCheck asks the useful question:
-   are the 2 damaged bags *among* the 98 or *extra*?
-3. Say **"steel 40 piece"** → clean line, saves with no interruption.
-4. Finish → receipt note, discrepancy list, unsent objection draft, working due date.
-5. Open delivery **CH-2026-0512** (Metro Wholesale Traders) → MSMED dates are
-   **withheld** with the reason (wholesale traders are excluded).
+A headless browser has no microphone, so the test types lines. Voice itself has not been tested on a real phone.
 
-## What this depends on (for the pitch deck)
+## Known limits
 
-Browser Web Speech API (vendor STT, network), a modern browser, and seeded
-order/challan data. No paid API keys. Known limits: browser STT varies by device;
-`confidence` is unreliable; phrase biasing is unsupported on Android Chrome; the
-MSMED panel is informational scaffolding, not legal advice.
+- **Voice needs the internet on Chrome for Android.** Chrome's recogniser is server-based. On-device recognition is reported to be desktop-only; whether it works for Hindi on Android is unconfirmed. The offline queue keeps *typed and already-heard* lines safe; it does not make speech work offline.
+- **Real-speech accuracy is unknown**, including how Chrome writes Hindi numbers (digits, Devanagari or Roman).
+- **No Tally XML.** Its Receipt Note layout could not be verified without a sample from a real Tally. The CSV uses plain column names to map once.
+- Hindi numbers 0 to 99 and the scale words are covered; regional variants are not.
+- Free hosting sleeps when idle and loses the database on restart (see `render.yaml`).
+- The payment-date panel covers the Act's basic 15 and 45 day rules only.
 
-## Not in scope (cut to protect the timeline)
+## Repository
 
-Tally/SAP integration (export a file instead), Udyam/GST *validation*, e-way bill
-features, an offline/second recogniser (Vosk is a post-hackathon stretch goal),
-languages beyond Hindi/Hinglish/English, and user accounts.
+```
+app/       FastAPI: parse/ (numbers, utterance, aliases), match, decide, service, db, audit, auth, legal, exports
+web/       the interface: plain HTML, CSS and JavaScript, no build step, no network fonts
+seed/      demo deliveries and 43 labelled test lines
+scripts/   measure.py (accuracy), ui_smoke.js (browser test)
+tests/     pytest
+deck/      pitch deck (python deck/build_deck.py)
+docs/      DESIGN.md, SPRINT_PLAN.md, DEMO.md (3 minute script), RESEARCH_SYNTHESIS.md
+reports/ research_notes/   the research behind the number grammar, offline design and dock needs
+```
+
+## Demo (3 minutes)
+
+See `docs/DEMO.md`. In short: open **CH-2026-0481**, say *"cement 98 bag do phate hue"* (the useful question), *"steel 40 piece"* (saves without one), finish (the stamp, the problems, the due date), then open **CH-2026-0512**, a wholesale trader, where the payment date is withheld with the reason.

@@ -10,6 +10,7 @@ Rules:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -19,7 +20,8 @@ from pathlib import Path
 from typing import Iterator, Optional
 
 from app import audit
-from app.parse.aliases import ALIASES, normalize
+from app.parse.aliases import ALIASES, alias_key, normalize
+from app.parse.utterance import canonical_unit
 
 ROOT = Path(__file__).resolve().parent.parent
 SEED_PATH = ROOT / "seed" / "orders.json"
@@ -226,8 +228,22 @@ def create_supplier(conn, data: dict, actor: str) -> dict:
 
 # --- items and aliases -----------------------------------------------------
 def slugify(text: str) -> str:
-    s = re.sub(r"[^a-z0-9]+", "_", text.strip().lower()).strip("_")
+    """A stable item code. Latin text is slugged as is; Devanagari is romanised
+    first; anything still empty gets a short hash, so a code is never ''."""
+    text = (text or "").strip()
+    s = re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
+    if not s:
+        s = normalize(text)                      # romanises Devanagari
+    if not s and text:
+        s = "item_" + hashlib.sha1(text.encode("utf-8")).hexdigest()[:8]
     return s[:40]
+
+
+def item_code(conn, text: str) -> str:
+    """The code for an item name typed on a delivery: an existing item if the
+    name (or a known spelling of it, in either script) already means one."""
+    known = alias_key(text, alias_map(conn))
+    return known or slugify(text)
 
 
 def list_items(conn) -> list[dict]:
@@ -332,14 +348,15 @@ def create_challan(conn, data: dict, actor: str) -> dict:
          data.get("agreed_due_date"), data.get("po_no"), data.get("vehicle_no")))
     cid = cur.lastrowid
     for ln in data["lines"]:
-        canonical = slugify(ln["item"])
-        ensure_item(conn, canonical, ln.get("item_label"), ln["unit"])
+        canonical = item_code(conn, ln["item"])
+        unit = canonical_unit(ln["unit"]) or ln["unit"]
+        ensure_item(conn, canonical, ln.get("item_label") or ln["item"], unit)
         label = ln.get("item_label") or conn.execute(
             "SELECT label FROM item WHERE canonical=?", (canonical,)).fetchone()["label"]
         conn.execute(
             "INSERT INTO challan_line (challan_id,item,item_label,ordered_qty,challan_qty,unit,unit_price) "
             "VALUES (?,?,?,?,?,?,?)",
-            (cid, canonical, label, ln["ordered_qty"], ln["challan_qty"], ln["unit"],
+            (cid, canonical, label, ln["ordered_qty"], ln["challan_qty"], unit,
              ln.get("unit_price", 0.0)))
     audit.append(conn, None, "challan_created", actor,
                  {"challan_id": cid, "challan_no": data["challan_no"], "lines": len(data["lines"])})
@@ -462,6 +479,16 @@ def set_objection_reason(conn, receipt_id: int, reason: Optional[str], actor: st
     audit.append(conn, receipt_id, "objection_reason_set", actor, {"reason": reason or ""})
 
 
+def lines_digest(conn, receipt_id: int) -> str:
+    """Fingerprint of the counted quantities. Sealed into the finalize event so an
+    edit to receipt_line after the fact no longer matches the signed chain."""
+    rows = [{"line": r["challan_line_id"], "counted": r["counted_qty"], "damaged": r["damaged_qty"],
+             "accepted": r["accepted_qty"], "part_ship": r["part_ship"]}
+            for r in active_lines(conn, receipt_id)]
+    rows.sort(key=lambda r: r["line"])
+    return hashlib.sha256(audit.canonical(rows).encode("utf-8")).hexdigest()
+
+
 def finalize(conn, receipt_id: int, actor: str) -> bool:
     """Lock the receipt. Returns False if it was already final (idempotent)."""
     rec = get_receipt(conn, receipt_id)
@@ -472,7 +499,8 @@ def finalize(conn, receipt_id: int, actor: str) -> bool:
     lines = active_lines(conn, receipt_id)
     conn.execute("UPDATE receipt SET status='final', finalized_at=? WHERE id=?",
                  (audit.now_iso(), receipt_id))
-    audit.append(conn, receipt_id, "receipt_finalized", actor, {"lines": len(lines)})
+    audit.append(conn, receipt_id, "receipt_finalized", actor,
+                 {"lines": len(lines), "lines_digest": lines_digest(conn, receipt_id)})
     return True
 
 

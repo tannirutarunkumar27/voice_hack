@@ -128,3 +128,7 @@ class FinalizeIn(BaseModel):
     # Items on the challan that were never counted: "not_delivered" records them
     # as zero received (a shortage). Without it, finishing is refused.
     uncounted: Optional[Literal["not_delivered"]] = None
+
+
+class LoginIn(BaseModel):
+    pin: str = Field(min_length=1, max_length=64)

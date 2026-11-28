@@ -22,8 +22,8 @@ from fastapi import FastAPI, Header, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from app import audit, db, exports, service
-from app.schemas import (ChallanIn, CorrectIn, FinalizeIn, ItemIn, LineIn, ResolveIn,
+from app import audit, auth, db, exports, service
+from app.schemas import (ChallanIn, CorrectIn, FinalizeIn, ItemIn, LineIn, LoginIn, ResolveIn,
                          StartIn, SupplierIn, VoidIn)
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -39,6 +39,16 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="MaalCheck", version=VERSION, lifespan=lifespan)
 
 
+@app.middleware("http")
+async def _gate(request: Request, call_next):
+    """With MAALCHECK_PIN set, the API needs the session cookie."""
+    path = request.url.path
+    if auth.required() and path.startswith("/api/") and path not in auth.PUBLIC_PATHS:
+        if not auth.valid(request.cookies.get(auth.COOKIE)):
+            return JSONResponse(status_code=401, content={"error": "login required", "login": True})
+    return await call_next(request)
+
+
 @app.exception_handler(db.DbError)
 async def _db_error(_: Request, exc: db.DbError):
     return JSONResponse(status_code=exc.status, content={"error": exc.message, **exc.extra})
@@ -48,6 +58,42 @@ def _actor(x_actor: Optional[str]) -> str:
     # The web app sends the name URL-encoded (headers cannot carry Devanagari).
     name = re.sub(r"[^\w .@\-\u0900-\u097F]", "", unquote(x_actor or "storekeeper"))[:40].strip()
     return name or "storekeeper"
+
+
+# --- login (only meaningful when MAALCHECK_PIN is set) ----------------------
+def _who(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+@app.get("/api/session")
+def session(request: Request):
+    return {"auth_required": auth.required(),
+            "authed": (not auth.required()) or auth.valid(request.cookies.get(auth.COOKIE))}
+
+
+@app.post("/api/login")
+def login(req: LoginIn, request: Request):
+    if not auth.required():
+        return {"auth_required": False, "authed": True}
+    who = _who(request)
+    if auth.locked(who):
+        return JSONResponse(status_code=429, content={"error": "too many wrong PINs; wait a minute"})
+    if not auth.check_pin(req.pin):
+        auth.record_failure(who)
+        return JSONResponse(status_code=401, content={"error": "wrong PIN"})
+    auth.clear(who)
+    resp = JSONResponse({"auth_required": True, "authed": True})
+    secure = request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+    resp.set_cookie(auth.COOKIE, auth.token(), max_age=auth.SESSION_SECONDS, httponly=True,
+                    samesite="lax", secure=secure)
+    return resp
+
+
+@app.post("/api/logout")
+def logout():
+    resp = JSONResponse({"authed": False})
+    resp.delete_cookie(auth.COOKIE)
+    return resp
 
 
 # --- health ----------------------------------------------------------------
@@ -84,11 +130,16 @@ def create_delivery(req: ChallanIn, x_actor: Optional[str] = Header(None)):
 
 @app.post("/api/deliveries/import", status_code=201)
 async def import_deliveries(request: Request, x_actor: Optional[str] = Header(None)):
-    body = await request.body()
-    if len(body) > service.MAX_CSV_BYTES:
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > service.MAX_CSV_BYTES:
         raise db.DbError("CSV is larger than 1 MB")
+    body = bytearray()
+    async for chunk in request.stream():          # never hold more than the limit in memory
+        body += chunk
+        if len(body) > service.MAX_CSV_BYTES:
+            raise db.DbError("CSV is larger than 1 MB")
     try:
-        text = body.decode("utf-8")
+        text = bytes(body).decode("utf-8")
     except UnicodeDecodeError:
         raise db.DbError("CSV must be UTF-8 text")
     with db.tx() as conn:
@@ -216,9 +267,19 @@ def metrics():
 
 
 # --- static web page (mounted last so /api/* wins) -------------------------
+class RevalidatedStatic(StaticFiles):
+    """Static files with Cache-Control: no-cache, so browsers (and the service
+    worker's network-first fetch) revalidate instead of guessing freshness."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 @app.get("/")
 def index():
-    return FileResponse(str(WEB_DIR / "index.html"))
+    return FileResponse(str(WEB_DIR / "index.html"), headers={"Cache-Control": "no-cache"})
 
 
-app.mount("/", StaticFiles(directory=str(WEB_DIR), html=True), name="web")
+app.mount("/", RevalidatedStatic(directory=str(WEB_DIR), html=True), name="web")

@@ -1,16 +1,19 @@
-# One-click deploy to Render (free tier) for the optional live link.
-# No secret keys required. Note: the free tier sleeps after ~15 idle minutes —
-# wake the URL before a demo or judging.
+# Deploy to Render for the optional live link. No secret keys are needed.
+#
+# Free plan notes:
+#   - The service sleeps after ~15 idle minutes: open the URL once to wake it
+#     before a demo or judging.
+#   - The free plan has no persistent disk, so the SQLite file is wiped on each
+#     deploy or restart and the demo data is seeded again. That is fine for a
+#     demo; use a paid plan with a disk (mounted at /data) for real use.
+#   - The URL is public: set MAALCHECK_PIN in the dashboard before sharing it.
 services:
   - type: web
     name: maalcheck
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
     envVars:
-      - key: MAALCHECK_DB
-        value: /data/maalcheck.db
-    disk:
-      name: maalcheck-data
-      mountPath: /data
-      sizeGB: 1
+      - key: MAALCHECK_PIN
+        sync: false          # asked for in the dashboard; never stored in git

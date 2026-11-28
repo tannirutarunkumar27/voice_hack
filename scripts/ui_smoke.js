@@ -5,6 +5,9 @@
      MAALCHECK_DB=/tmp/smoke.db uvicorn app.main:app --port 8020 &
      BASE=http://127.0.0.1:8020 SHOTS=/tmp/shots node scripts/ui_smoke.js
 
+   To test the PIN login too, start the server with MAALCHECK_PIN=4821 and run
+   the script with PIN=4821.
+
    It types lines instead of speaking (a headless browser has no microphone);
    everything after the transcript is the real path. */
 const { chromium } = require("playwright");
@@ -20,7 +23,7 @@ let step = 0;
   const page = await ctx.newPage();
   const problems = [];
   page.on("console", (m) => {
-    if (m.type() === "error" && !/409|Conflict|ERR_INTERNET_DISCONNECTED/.test(m.text())) problems.push("console: " + m.text());
+    if (m.type() === "error" && !/409|Conflict|401|Unauthorized|ERR_INTERNET_DISCONNECTED/.test(m.text())) problems.push("console: " + m.text());
   });
   page.on("pageerror", (e) => problems.push("pageerror: " + e.message));
 
@@ -35,8 +38,17 @@ let step = 0;
   const settle = () => page.waitForTimeout(350);          // let the sheet finish rising
   const key = async (digits) => { for (const d of digits) await page.click(`.keypad button:text-is("${d}")`); await page.click(".keypad .go"); };
 
-  // ---- home ----
+  // ---- login (only when the server was started with MAALCHECK_PIN; pass the same PIN here) ----
   await page.goto(BASE + "/");
+  if (process.env.PIN) {
+    await page.waitForSelector("#pin");
+    await page.fill("#pin", "0000"); await page.click('button[type="submit"]');
+    await page.waitForSelector('.errlist:has-text("not right")');
+    await shot("login_wrong");
+    await page.fill("#pin", process.env.PIN); await page.click('button[type="submit"]');
+  }
+
+  // ---- home ----
   await page.waitForSelector(".delivery");
   assert.strictEqual(await page.locator(".delivery").count(), 2, "two seeded deliveries");
   assert.ok(!(await page.locator("#top").textContent()).includes("null"), "no literal 'null' in the top bar");

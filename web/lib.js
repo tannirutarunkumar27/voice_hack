@@ -24,7 +24,11 @@ function h(tag, attrs, ...kids) {
 const $ = (id) => document.getElementById(id);
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
-const todayISO = () => new Date().toISOString().slice(0, 10);
+// Local calendar date. toISOString() is UTC, which is yesterday in India before 5:30 am.
+const todayISO = () => {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+};
 
 // ---- storage (every access guarded: private windows and blocked storage throw) ---
 const store = {
@@ -50,9 +54,10 @@ class ApiError extends Error {
   }
 }
 
-const Session = { actor: "" };
+const Session = { actor: "", onLogin: null };
+const RETRYABLE = new Set([502, 503, 504]);
 
-async function api(path, { method = "GET", body } = {}) {
+async function api(path, { method = "GET", body, timeoutMs = 30000 } = {}) {
   const headers = {};
   // Header values must be Latin-1; the server decodes this.
   if (Session.actor) headers["X-Actor"] = encodeURIComponent(Session.actor);
@@ -62,14 +67,22 @@ async function api(path, { method = "GET", body } = {}) {
     else { headers["Content-Type"] = "application/json"; payload = JSON.stringify(body); }
   }
   let res;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    res = await fetch(path, { method, headers, body: payload });
+    res = await fetch(path, { method, headers, body: payload, signal: ctrl.signal });
   } catch (e) {
-    throw new NetError(e && e.message);
+    throw new NetError(e && e.message);           // offline, DNS, or timed out
+  } finally {
+    clearTimeout(timer);
   }
+  // A host that is waking up or restarting answers 502/503/504. Treat that like
+  // being offline so the spoken line is queued and retried, not lost.
+  if (RETRYABLE.has(res.status)) throw new NetError("HTTP " + res.status);
   const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch (_) { data = { error: text.slice(0, 200) }; }
+  if (res.status === 401 && data && data.login && Session.onLogin) Session.onLogin();
   if (!res.ok) {
     // FastAPI validation errors arrive as {detail: [...]}
     if (data && Array.isArray(data.detail)) {
@@ -167,6 +180,8 @@ const STR = {
     csv_help: "One row per item. Required columns: supplier, challan_no, delivery_date, item, unit, ordered_qty, challan_qty. Optional: unit_price, po_no, vehicle_no.",
     csv_template: "Download a template", csv_pick: "Choose a CSV file", csv_done: "Imported {n} delivery.",
     csv_done_n: "Imported {n} deliveries.", error: "Something went wrong", retry: "Try again",
+    login_title: "Enter the PIN", login_help: "This site is protected. Ask the owner for the PIN.",
+    login_btn: "Open", login_wrong: "That PIN is not right.", logout: "Lock",
   },
   hi: {
     tagline: "जो माल आया वो बोलिए। हम सिर्फ़ शक वाली बात पूछेंगे।",
@@ -239,6 +254,8 @@ const STR = {
     type_trader_wholesale: "थोक व्यापारी", type_unknown: "पता नहीं",
     csv_template: "टेम्पलेट डाउनलोड करें", csv_pick: "CSV फ़ाइल चुनें",
     error: "कुछ गड़बड़ हुई", retry: "फिर कोशिश करें",
+    login_title: "पिन डालें", login_help: "यह साइट सुरक्षित है। पिन मालिक से पूछें।",
+    login_btn: "खोलें", login_wrong: "पिन सही नहीं है।", logout: "बंद करें",
   },
 };
 
