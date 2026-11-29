@@ -40,9 +40,10 @@ const CSS = `
       document.addEventListener("mouseup", () => document.getElementById("vo-dot").classList.remove("down"));
     }, CSS);
   };
-  let badge = "";
+  let badge = ""; let curCap = "";
+  const showCap = () => page.evaluate((t) => { const c = document.getElementById("vo-cap"); if (c) c.textContent = t; }, curCap);
   const setBadge = async (t) => { badge = t || ""; await page.evaluate((t) => { const b = document.getElementById("vo-badge"); if (!b) return; b.style.display = t ? "block" : "none"; b.textContent = t; }, badge); };
-  const go = async (url) => { await page.goto(url); await overlay(); if (badge) await setBadge(badge); };
+  const go = async (url) => { await page.goto(url); await overlay(); if (badge) await setBadge(badge); await showCap(); };
   const mouse = { x: 800, y: 450 };
   const tap = async (loc) => {
     await loc.evaluate((e) => { if (getComputedStyle(e).position !== 'fixed' && !e.closest('.dock,.sheet')) e.scrollIntoView({ block: 'center' }); });
@@ -58,7 +59,7 @@ const CSS = `
   // Play a clip: its caption shows, its start is logged, the actions run alongside, and we hold until it ends.
   const N = async (id, actions) => {
     const start = now(); timeline.push({ id, start });
-    await page.evaluate((t) => { document.getElementById("vo-cap").textContent = t; }, TXT[id]);
+    curCap = TXT[id]; await showCap();
     try { if (actions) await actions(start); } catch (e) { await page.screenshot({ path: OUT + "/fail_" + id + ".png" }).catch(() => {}); throw e; }
     const rest = start + D[id] + 0.45 - now();
     if (rest > 0) await wait(rest);
