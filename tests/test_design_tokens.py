@@ -19,6 +19,15 @@ DARK = re.search(r"prefers-color-scheme: dark\) \{\s*:root \{(.*?)\n  \}", CSS, 
 LIGHT_TOKENS = _vars(ROOT)
 DARK_TOKENS = {**LIGHT_TOKENS, **_vars(DARK)}
 
+# Shop types override the atmosphere. Each (trade, theme) is checked against the same pairs.
+TRADES = ("kirana", "hardware")
+TRADE_LIGHT = {t: re.search(r'\nbody\[data-trade="%s"\] \{(.*?)\n\}' % t, CSS, re.S).group(1) for t in TRADES}
+TRADE_DARK = {t: re.search(r'\n  body\[data-trade="%s"\] \{(.*?)\n  \}' % t, CSS, re.S).group(1) for t in TRADES}   # indented: inside the dark media query
+THEMES = [("light", LIGHT_TOKENS), ("dark", DARK_TOKENS)]
+for _t in TRADES:
+    THEMES.append((f"{_t}/light", {**LIGHT_TOKENS, **_vars(TRADE_LIGHT[_t])}))
+    THEMES.append((f"{_t}/dark", {**DARK_TOKENS, **_vars(TRADE_LIGHT[_t]), **_vars(TRADE_DARK[_t])}))
+
 
 def _lum(hex_):
     h = hex_.strip().lstrip("#")
@@ -74,7 +83,7 @@ PAIRS = [
 ]
 
 
-@pytest.mark.parametrize("theme,tokens", [("light", LIGHT_TOKENS), ("dark", DARK_TOKENS)])
+@pytest.mark.parametrize("theme,tokens", THEMES)
 @pytest.mark.parametrize("name,fg,bg,need", PAIRS)
 def test_contrast(theme, tokens, name, fg, bg, need):
     r = _ratio(tokens[f"--{fg}"], tokens[f"--{bg}"])
@@ -84,6 +93,8 @@ def test_contrast(theme, tokens, name, fg, bg, need):
 def _outside_tokens() -> str:
     """The stylesheet minus the token blocks and the print rules."""
     css = CSS.replace(ROOT, "").replace(DARK, "")
+    for t in TRADES:
+        css = css.replace(TRADE_LIGHT[t], "").replace(TRADE_DARK[t], "")
     return re.sub(r"@media print \{.*?\n\}\n", "", css, flags=re.S)
 
 
@@ -138,7 +149,23 @@ def test_images_are_small_enough_for_a_low_end_phone():
     sizes = {f.name: f.stat().st_size for f in IMG.glob("*.svg")}
     assert sizes, "no art found"
     assert {n: b for n, b in sizes.items() if b > BUDGET} == {}
-    assert sum(sizes.values()) < 30_000, sizes
+
+
+def _theme_images(block: str) -> set[str]:
+    return set(re.findall(r"url\(/img/([a-z0-9.-]+)\)", block))
+
+
+def test_one_screen_loads_little_art_in_every_theme():
+    """A phone only ever fetches the images of the theme on screen (plus paper grain),
+    so the budget is per theme. The default also loads the home hero (truck, crates)."""
+    base = _theme_images(ROOT)
+    hero = {"truck.svg", "crate-marigold.svg", "crate-peacock.svg", "crate-vermilion.svg"}
+    loads = {"default": base | hero | {"grain.svg"}}
+    for t in TRADES:
+        loads[t] = (base - {"skyline.svg", "containers.svg", "crates.svg"}) | _theme_images(TRADE_LIGHT[t]) | {"grain.svg"}
+    for name, files in loads.items():
+        total = sum((IMG / f).stat().st_size for f in files)
+        assert total < 25_000, (name, total, sorted(files))
 
 
 def test_art_is_cached_for_offline_use():

@@ -37,6 +37,28 @@ ALIASES: dict[str, list[str]] = {
     "tea": ["tea", "chai", "चाय", "chaipatti"],
 }
 
+# The shop a delivery belongs to decides how the screen is painted (kirana, hardware,
+# building materials). An item that is not listed here simply does not vote.
+TRADES = ("kirana", "hardware", "building", "general")
+TRADE_OF_ITEM = {
+    "atta": "kirana", "oil": "kirana", "biscuits": "kirana", "soap": "kirana", "sugar": "kirana",
+    "rice": "kirana", "dal": "kirana", "salt": "kirana", "tea": "kirana",
+    "pipe": "hardware", "wire": "hardware", "paint": "hardware", "tiles": "hardware",
+    "cement": "building", "steel_rod": "building", "bricks": "building", "sand": "building",
+}
+
+
+def derive_trade(items) -> str:
+    """The shop type for a list of item codes: the trade most of them belong to.
+    A tie goes to the trade that appears first. No known item means 'general'."""
+    votes: dict[str, int] = {}
+    for code in items:
+        trade = TRADE_OF_ITEM.get(code)
+        if trade:
+            votes[trade] = votes.get(trade, 0) + 1
+    return max(votes, key=votes.get) if votes else "general"
+
+
 _DEV_TO_ROMAN = {
     "क": "k", "ख": "kh", "ग": "g", "घ": "gh", "च": "ch", "छ": "chh",
     "ज": "j", "ट": "t", "ठ": "th", "ड": "d", "ढ": "dh", "ण": "n",

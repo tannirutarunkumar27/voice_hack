@@ -19,6 +19,8 @@
   --scene-ink: #14161a; --scene-muted: #3d444d; --scene-link: #0a5c6b;
   --far: #9fcfcb; --mid: #7fb7b8; --ground: #2a4d52; --sun: #ffb02e;
   --near-filter: none;
+  --img-far: url(/img/skyline.svg); --img-mid: url(/img/containers.svg); --img-near: url(/img/crates.svg);
+  --stripe-a: #f6a700; --stripe-b: #1f8fa3;      /* the awning or pipe band on a shop sign */
 
   /* painted boards, the top bar and the dock bar */
   --bar: #0b3c49; --on-bar: #fff6dc; --bar-link: #ffc24a;
@@ -93,6 +95,73 @@
   }
 }
 
+
+/* ================= shop types: the same dock, painted for the shop =================
+   body[data-trade] is set by app.js from the delivery being received. It only changes the
+   atmosphere (sky, scene art, bar, boards, buttons). Paper colours keep their meaning
+   everywhere: white counted clean, yellow doubt, pink problem, blue ink, violet stamp.
+   The default theme above is the building-materials and general dock. */
+body[data-trade="kirana"] {             /* a bazaar morning: awnings, shelves, sacks, tins */
+  --sky-top: #ffe7b3; --sky-mid: #fff3d4; --sky-low: #ffd8a1;
+  --scene-ink: #2a1608; --scene-muted: #5a3a1c; --scene-link: #7a2a10;
+  --far: #e9b46a; --mid: #c98a45; --ground: #5b3a1e; --sun: #ff8f3a;
+  --bar: #14532d; --on-bar: #fff6dc; --bar-link: #ffd24a;
+  --board: #14532d; --on-board: #fff6dc; --board-accent: #ffd24a; --board-edge: #ffd24a; --focus-on-dark: #ffd24a;
+  --action: #17693a; --on-action: #ffffff; --action-edge: #0c3a1e; --action-text: #17693a;
+  --hero: #f2b705; --on-hero: #1f1500; --hero-edge: #946c00; --live: #c62828;
+  --stripe-a: #c62828; --stripe-b: #fff3d4;
+  --img-far: url(/img/kirana-far.svg); --img-mid: url(/img/kirana-mid.svg); --img-near: url(/img/kirana-near.svg);
+}
+body[data-trade="hardware"] {           /* blueprint and copper: pegboards, pipe ends, fittings */
+  --sky-top: #cfe3f6; --sky-mid: #eaf3fb; --sky-low: #c9dcec;
+  --scene-ink: #0d2238; --scene-muted: #36506a; --scene-link: #0b4f8a;
+  --far: #a9c3dc; --mid: #7ea2c6; --ground: #1f3d5c; --sun: #ff9a3d;
+  --bar: #0f3355; --on-bar: #f2f7fc; --bar-link: #ffb067;
+  --board: #0f3355; --on-board: #f2f7fc; --board-accent: #ffb067; --board-edge: #ffb067; --focus-on-dark: #ffb067;
+  --action: #1565a8; --on-action: #ffffff; --action-edge: #0a3a66; --action-text: #1565a8;
+  --hero: #e8782a; --on-hero: #1b0d00; --hero-edge: #8f4310; --live: #c62828;
+  --stripe-a: #e8782a; --stripe-b: #8fb4d8;
+  --img-far: url(/img/hardware-far.svg); --img-mid: url(/img/hardware-mid.svg); --img-near: url(/img/hardware-near.svg);
+}
+@media (prefers-color-scheme: dark) {
+  body[data-trade="kirana"] {           /* the bazaar at night */
+    --sky-top: #1a0e07; --sky-mid: #3a1a10; --sky-low: #6b3a12;
+    --scene-ink: #fff1d6; --scene-muted: #e6c9a0; --scene-link: #ffd24a;
+    --far: #4a2a16; --mid: #34200f; --ground: #140a05; --sun: #ffe2a8; --near-filter: brightness(0.6) saturate(0.9);
+    --bar: #1c0f08; --board: #1c0f08; --on-bar: #fff1d6; --on-board: #fff1d6;
+    --action: #5fd08a; --on-action: #052410; --action-edge: #2f8f52; --action-text: #5fd08a;
+    --hero: #ffc83a; --hero-edge: #b88400; --live: #ff8a8a;
+  }
+  body[data-trade="hardware"] {         /* the workshop at night */
+    --sky-top: #04101c; --sky-mid: #0b2742; --sky-low: #14385b;
+    --scene-ink: #eaf3fb; --scene-muted: #b5c9de; --scene-link: #ffb067;
+    --far: #0f3050; --mid: #0a2238; --ground: #050f1a; --sun: #ffd9b0; --near-filter: brightness(0.6) saturate(0.9);
+    --bar: #081b30; --board: #081b30; --on-bar: #eaf3fb; --on-board: #eaf3fb;
+    --action: #6cb6ff; --on-action: #04182b; --action-edge: #2a77c2; --action-text: #6cb6ff;
+    --hero: #ff9a3d; --hero-edge: #b0600f; --live: #ff8a8a;
+  }
+}
+
+/* the shop sign above a delivery: the name of the kind of shop under an awning (kirana) or a pipe band (hardware) */
+.shopsign {
+  position: relative; overflow: hidden; display: flex; align-items: center; gap: var(--s3);
+  padding: calc(var(--s3) + 10px) var(--s4) var(--s3);
+  background: var(--board); color: var(--on-board); border: 3px solid var(--board-edge); border-radius: var(--r-slip);
+  box-shadow: var(--shadow);
+}
+.shopsign::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 12px;
+  background: repeating-linear-gradient(90deg, var(--stripe-a) 0 20px, var(--stripe-b) 20px 40px);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
+}
+.shopsign svg { width: 34px; height: 34px; flex: none; fill: var(--board-accent); }
+.shopsign .kind { font-weight: var(--w-bold); font-size: var(--t-lg); color: var(--board-accent); line-height: 1.1; }
+.shopsign .sub { font-size: var(--t-sm); color: var(--on-board); opacity: 0.85; }
+
+/* the small label that says which kind of shop a delivery is for */
+.trade-tag { display: inline-flex; align-items: center; gap: var(--s1); font-size: var(--t-xs); font-weight: var(--w-bold); color: var(--muted); }
+.trade-tag svg { width: 18px; height: 18px; flex: none; fill: currentColor; }
+
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
@@ -122,16 +191,16 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .scene .layer { position: absolute; left: -4%; right: -4%; will-change: transform; }
 .scene .far {
   bottom: 34%; height: 190px; background: var(--far);
-  -webkit-mask: url(/img/skyline.svg) repeat-x 0 100% / auto 100%; mask: url(/img/skyline.svg) repeat-x 0 100% / auto 100%;
+  -webkit-mask: var(--img-far) repeat-x 0 100% / auto 100%; mask: var(--img-far) repeat-x 0 100% / auto 100%;
   transform: translate3d(calc(var(--px, 0) * -8px), calc(var(--sy, 0) * -0.05px), 0);
 }
 .scene .mid {
   bottom: 14%; height: 150px; background: var(--mid);
-  -webkit-mask: url(/img/containers.svg) repeat-x 0 100% / auto 100%; mask: url(/img/containers.svg) repeat-x 0 100% / auto 100%;
+  -webkit-mask: var(--img-mid) repeat-x 0 100% / auto 100%; mask: var(--img-mid) repeat-x 0 100% / auto 100%;
   transform: translate3d(calc(var(--px, 0) * -16px), calc(var(--sy, 0) * -0.1px), 0);
 }
 .scene .near {
-  bottom: -6px; height: 150px; background: url(/img/crates.svg) repeat-x 0 100% / auto 100%; filter: var(--near-filter);
+  bottom: -6px; height: 150px; background: var(--img-near) repeat-x 0 100% / auto 100%; filter: var(--near-filter);
   transform: translate3d(calc(var(--px, 0) * -30px), calc(var(--sy, 0) * -0.18px), 0);
 }
 .scene::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 12%; background: var(--ground); opacity: 0.4; }

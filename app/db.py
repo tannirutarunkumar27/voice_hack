@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Iterator, Optional
 
 from app import audit
-from app.parse.aliases import ALIASES, alias_key, normalize
+from app.parse.aliases import ALIASES, alias_key, derive_trade, normalize
 from app.parse.utterance import canonical_unit
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -100,6 +100,7 @@ BEGIN SELECT RAISE(ABORT, 'event log is append-only'); END;
 _MIGRATIONS = [
     ("challan", "po_no", "TEXT"),
     ("challan", "vehicle_no", "TEXT"),
+    ("challan", "trade", "TEXT"),
     ("receipt", "actor", "TEXT"),
     ("receipt", "objection_reason", "TEXT"),
     ("receipt_line", "status", "TEXT NOT NULL DEFAULT 'active'"),
@@ -200,6 +201,8 @@ def _seed(conn: sqlite3.Connection) -> None:
                      "delivery_date,agreed_due_date) VALUES (?,?,?,?,?,?)",
                      (ch["id"], ch["po_id"], po_supplier.get(ch["po_id"]), ch["challan_no"],
                       ch["delivery_date"], po_agreed.get(ch["po_id"])))
+        conn.execute("UPDATE challan SET trade=? WHERE id=?",
+                     (ch.get("trade") or derive_trade([l["item"] for l in ch["lines"]]), ch["id"]))
         for ln in ch["lines"]:
             conn.execute("INSERT OR IGNORE INTO item (canonical,label,default_unit) VALUES (?,?,?)",
                          (ln["item"], ln["item_label"], ln["unit"]))
@@ -325,7 +328,7 @@ def learn_alias(conn, spoken: str, canonical: str, receipt_id: Optional[int], ac
 # --- challans --------------------------------------------------------------
 def list_challans(conn) -> list[dict]:
     rows = conn.execute(
-        """SELECT c.id, c.challan_no, c.delivery_date, c.supplier_id, c.po_no,
+        """SELECT c.id, c.challan_no, c.delivery_date, c.supplier_id, c.po_no, c.trade,
                   s.name AS supplier_name,
                   (SELECT COUNT(*) FROM challan_line l WHERE l.challan_id = c.id) AS line_count,
                   (SELECT r.id FROM receipt r WHERE r.challan_id = c.id ORDER BY r.id DESC LIMIT 1)
@@ -334,7 +337,13 @@ def list_challans(conn) -> list[dict]:
                       AS receipt_status
            FROM challan c JOIN supplier s ON s.id = c.supplier_id
            ORDER BY c.delivery_date DESC, c.id DESC""").fetchall()
-    return [dict(r) for r in rows]
+    items: dict[int, list[str]] = {}
+    for r in conn.execute("SELECT challan_id, item FROM challan_line ORDER BY id"):
+        items.setdefault(r["challan_id"], []).append(r["item"])
+    out = [dict(r) for r in rows]
+    for row in out:                       # an older row without a stored trade is worked out from its items
+        row["trade"] = row.get("trade") or derive_trade(items.get(row["id"], []))
+    return out
 
 
 def get_challan(conn, challan_id: int) -> Optional[dict]:
@@ -344,7 +353,9 @@ def get_challan(conn, challan_id: int) -> Optional[dict]:
     sup = conn.execute("SELECT * FROM supplier WHERE id=?", (ch["supplier_id"],)).fetchone()
     lines = conn.execute("SELECT * FROM challan_line WHERE challan_id=? ORDER BY id",
                          (challan_id,)).fetchall()
-    return {"challan": dict(ch), "supplier": dict(sup) if sup else None,
+    challan = dict(ch)
+    challan["trade"] = challan.get("trade") or derive_trade([l["item"] for l in lines])
+    return {"challan": challan, "supplier": dict(sup) if sup else None,
             "lines": [dict(l) for l in lines]}
 
 
@@ -362,8 +373,10 @@ def create_challan(conn, data: dict, actor: str) -> dict:
         (data["supplier_id"], data["challan_no"], data["delivery_date"],
          data.get("agreed_due_date"), data.get("po_no"), data.get("vehicle_no")))
     cid = cur.lastrowid
+    codes: list[str] = []
     for ln in data["lines"]:
         canonical = item_code(conn, ln["item"])
+        codes.append(canonical)
         unit = canonical_unit(ln["unit"]) or ln["unit"]
         ensure_item(conn, canonical, ln.get("item_label") or ln["item"], unit)
         label = ln.get("item_label") or conn.execute(
@@ -373,6 +386,7 @@ def create_challan(conn, data: dict, actor: str) -> dict:
             "VALUES (?,?,?,?,?,?,?)",
             (cid, canonical, label, ln["ordered_qty"], ln["challan_qty"], unit,
              ln.get("unit_price", 0.0)))
+    conn.execute("UPDATE challan SET trade=? WHERE id=?", (data.get("trade") or derive_trade(codes), cid))
     audit.append(conn, None, "challan_created", actor,
                  {"challan_id": cid, "challan_no": data["challan_no"], "lines": len(data["lines"])})
     return get_challan(conn, cid)

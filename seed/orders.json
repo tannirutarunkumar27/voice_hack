@@ -163,7 +163,8 @@
           "unit": "box",
           "unit_price": 3200.0
         }
-      ]
+      ],
+      "trade": "building"
     },
     {
       "id": 2,
@@ -191,7 +192,8 @@
           "unit": "pc",
           "unit_price": 420.0
         }
-      ]
+      ],
+      "trade": "hardware"
     },
     {
       "id": 3,
@@ -239,7 +241,8 @@
           "unit": "box",
           "unit_price": 750.0
         }
-      ]
+      ],
+      "trade": "kirana"
     }
   ]
 }

@@ -88,6 +88,21 @@ function contrastAudit() {
   assert.ok(!(await page.locator("#top").textContent()).includes("null"), "no literal 'null' in the top bar");
   await shot("home");
   await audit("home");
+  assert.strictEqual(await page.evaluate(() => document.body.dataset.trade || null), null, "home is the neutral dock");
+  assert.match(await page.locator('.delivery:has-text("0533") .trade-tag').textContent(), /Kirana store/, "tag on a kirana delivery");
+  assert.match(await page.locator('.delivery:has-text("0512") .trade-tag').textContent(), /Hardware and plumbing/);
+
+  // ---- shop types: each delivery paints the screen for its shop, and passes the contrast audit ----
+  for (const [no, trade, label] of [["0533", "kirana", "kirana"], ["0512", "hardware", "hardware"], ["0481", null, "building"]]) {
+    await page.click(`.delivery:has-text("${no}")`);
+    await page.waitForSelector(".ledger .line");
+    assert.strictEqual(await page.evaluate(() => document.body.dataset.trade || null), trade, `${no} paints the screen for ${label}`);
+    await audit(`receive (${label})`);
+    await shot(`trade_${label}`);
+    await page.click(".top .link:has-text('Back')");
+    await page.waitForSelector(".delivery");
+    assert.strictEqual(await page.evaluate(() => document.body.dataset.trade || null), null, "back at home the dock is neutral again");
+  }
 
   // ---- receive: blind count, chained questions ----
   await page.click('.delivery:has-text("0481")');
@@ -191,6 +206,10 @@ function contrastAudit() {
   await page.click(".top .link:has-text('Back')");
   await page.click('button:has-text("New delivery")');
   await page.waitForSelector("#f-sup");
+  await page.selectOption("#f-trade", "hardware");                 // choosing the shop type previews its look
+  assert.strictEqual(await page.evaluate(() => document.body.dataset.trade || null), "hardware");
+  await audit("new delivery, hardware preview");
+  await page.selectOption("#f-trade", "");
   await page.click('button:has-text("Add a supplier")');
   await page.fill("#s-name", "Ravi Traders");
   await page.selectOption("#s-size", "small");

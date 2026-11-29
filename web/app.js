@@ -50,6 +50,43 @@ async function guard(button, fn) {
   try { return await fn(); } finally { button.removeAttribute("aria-busy"); button.disabled = false; }
 }
 
+// ---- shop types: the screen is painted for the kind of shop the delivery is for ----
+// A kirana and a hardware shop have their own palette and background art. Building
+// materials and general goods use the default dock. Only the atmosphere changes.
+const THEMED_TRADES = new Set(["kirana", "hardware"]);
+const KNOWN_TRADES = new Set(["kirana", "hardware", "building", "general"]);
+function setTrade(trade) {
+  if (THEMED_TRADES.has(trade)) document.body.dataset.trade = trade;
+  else delete document.body.dataset.trade;
+}
+
+function tradeIcon(trade) {
+  const a = { fill: "currentColor" };
+  const parts = {
+    kirana: [svgEl("path", { ...a, d: "M3 4h18l2 6H1z" }), svgEl("rect", { ...a, x: 3, y: 12, width: 18, height: 9 }),
+             svgEl("rect", { ...a, x: 10, y: 14, width: 4, height: 7, opacity: 0.35 })],
+    hardware: [svgEl("path", { ...a, d: "M3 3h7v9h11v8H3z" }), svgEl("circle", { ...a, cx: 6.5, cy: 7, r: 1.4, opacity: 0.35 })],
+    building: [svgEl("rect", { ...a, x: 2, y: 3, width: 9, height: 5 }), svgEl("rect", { ...a, x: 13, y: 3, width: 9, height: 5 }),
+               svgEl("rect", { ...a, x: 2, y: 10, width: 5, height: 5 }), svgEl("rect", { ...a, x: 9, y: 10, width: 9, height: 5 }),
+               svgEl("rect", { ...a, x: 2, y: 17, width: 9, height: 5 }), svgEl("rect", { ...a, x: 13, y: 17, width: 9, height: 5 })],
+    general: [svgEl("path", { ...a, d: "M12 2l9 5v10l-9 5-9-5V7z" })],
+  };
+  return svgEl("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, ...(parts[trade] || parts.general));
+}
+
+// The painted sign above a delivery: which kind of shop this stock is coming into.
+function shopSign(trade) {
+  if (!KNOWN_TRADES.has(trade)) return null;
+  return h("div", { class: "shopsign", role: "img", "aria-label": t("trade_" + trade) },
+    tradeIcon(trade),
+    h("div", {}, h("div", { class: "kind" }, t("trade_" + trade)), h("div", { class: "sub" }, t("sign_inward"))));
+}
+
+function tradeTag(trade) {
+  if (!KNOWN_TRADES.has(trade)) return null;
+  return h("span", { class: "trade-tag" }, tradeIcon(trade), t("trade_" + trade));
+}
+
 function removeDock() { const d = $("dock"); if (d) d.remove(); }
 
 function errorText(e) {
@@ -82,7 +119,7 @@ function hero() {
 
 async function showHome() {
   S.screen = "home"; S.rid = null; S.st = null; S.pending = []; S.sheet = null;
-  store.del("rid"); removeDock(); $("sheet-root").replaceChildren();
+  store.del("rid"); removeDock(); $("sheet-root").replaceChildren(); setTrade(null);
   setTop({ title: t("deliveries") });
   const app = $("app");
   app.replaceChildren(h("div", { class: "board" }, t("loading")));
@@ -95,7 +132,8 @@ async function showHome() {
       h("div", {},
         h("span", { class: "plate" }, c.challan_no),            // the challan number on a yellow plate
         h("div", { class: "muted small" }, c.supplier_name),
-        h("div", { class: "muted small" }, c.delivery_date + "   " + t("lines_n", { n: c.line_count }))),
+        h("div", { class: "muted small" }, c.delivery_date + "   " + t("lines_n", { n: c.line_count })),
+        tradeTag(c.trade)),
       h("div", { class: "state " + state }, t("status_" + state)));
   });
   app.replaceChildren(h("div", { class: "stack" },
@@ -128,14 +166,16 @@ async function startReceipt(challanId) {
 function showReceive() {
   S.screen = "receive"; S.heard = "";
   const c = S.st.challan, sup = S.st.supplier;
+  setTrade(c.trade);
   setTop({ title: c.challan_no, back: showHome });
   R.tally = h("span", { class: "tally" });
   R.ledger = h("ul", { class: "ledger" });
   R.heard = h("div", { class: "heard", "aria-live": "polite" });
   $("app").replaceChildren(h("div", { class: "stack" },
+    shopSign(c.trade),
     h("div", { class: "slip" },
       h("div", { class: "who" },
-        h("div", {}, h("div", { class: "name" }, sup.name), h("div", { class: "muted small" }, c.delivery_date)),
+        h("div", {}, h("div", { class: "name" }, sup.name), h("div", { class: "muted small" }, c.delivery_date), tradeTag(c.trade)),
         R.tally),
       R.ledger),
     R.heard,
@@ -648,6 +688,7 @@ async function showResult(src, justFinalized) {
 
 function renderResult(r, land) {
   S.result = r; S.screen = "result";
+  setTrade(r.trade);
   const app = $("app");
   const flagged = new Set(r.discrepancies.filter((d) => d.kind !== "part_shipment").map((d) => d.line_id));
   const table = h("table", { class: "rtable" },
@@ -692,6 +733,7 @@ function renderResult(r, land) {
     h("div", {}, r.supplier.name),
     h("div", {}, `${t("challan")} ${r.challan_no}`),
     h("div", {}, `${t("delivered")} ${r.delivery_date}`),
+    tradeTag(r.trade),
     r.vehicle_no ? h("div", {}, `${t("vehicle")} ${r.vehicle_no}`) : null,
     r.received_by ? h("div", {}, `${t("by")} ${r.received_by}`) : null);
 
@@ -720,7 +762,7 @@ async function shareNote(r) {
 
 // ---- new delivery, import -------------------------------------------------
 async function showNewDelivery() {
-  S.screen = "new"; removeDock();
+  S.screen = "new"; removeDock(); setTrade(null);
   setTop({ title: t("new_delivery"), back: showHome });
   const app = $("app");
   let suppliers;
@@ -752,6 +794,9 @@ async function showNewDelivery() {
       } catch (e) { supErr.textContent = errorText(e); }
     } }, t("sup_save")));
 
+  const trade = h("select", { class: "input", id: "f-trade", onchange: () => setTrade(trade.value) },
+    h("option", { value: "" }, t("trade_auto")),
+    ...["kirana", "hardware", "building", "general"].map((k) => h("option", { value: k }, t("trade_" + k))));
   const no = h("input", { class: "input", id: "f-no", maxlength: "40" });
   const date = h("input", { class: "input", id: "f-date", type: "date", value: todayISO() });
   const po = h("input", { class: "input", id: "f-po", maxlength: "40" });
@@ -779,7 +824,7 @@ async function showNewDelivery() {
     try {
       const body = {
         supplier_id: parseInt(supSel.value, 10), challan_no: no.value, delivery_date: date.value,
-        po_no: po.value || null, vehicle_no: veh.value || null,
+        po_no: po.value || null, vehicle_no: veh.value || null, trade: trade.value || null,
         lines: rows.map((r) => ({ item: r.item.value, unit: r.unit.value,
           ordered_qty: parseInt(r.ordered.value || "0", 10), challan_qty: parseInt(r.inch.value || "0", 10),
           unit_price: parseFloat(r.price.value || "0") })),
@@ -793,7 +838,7 @@ async function showNewDelivery() {
     h("h2", {}, t("new_delivery")),
     h("div", { class: "field" }, h("label", { for: "f-sup" }, t("form_supplier")), supSel),
     h("button", { class: "link", type: "button", onclick: () => { supBox.hidden = !supBox.hidden; } }, t("form_add_supplier")),
-    supBox, field(t("form_challan_no"), no), field(t("form_date"), date), field(t("form_po"), po), field(t("form_vehicle"), veh),
+    supBox, field(t("form_trade"), trade), field(t("form_challan_no"), no), field(t("form_date"), date), field(t("form_po"), po), field(t("form_vehicle"), veh),
     h("h2", {}, t("form_items")), itemsBox,
     h("datalist", { id: "units" }, ["bag", "box", "pc", "kg", "quintal", "ton", "m", "l", "bundle", "roll"].map((u) => h("option", { value: u }))),
     h("button", { class: "link", type: "button", onclick: addRow }, t("form_add_item")),
@@ -802,7 +847,7 @@ async function showNewDelivery() {
 }
 
 function showImport() {
-  S.screen = "import"; removeDock();
+  S.screen = "import"; removeDock(); setTrade(null);
   setTop({ title: t("import_csv"), back: showHome });
   const out = h("div", { class: "stack", "aria-live": "polite" });
   const sample = "supplier,challan_no,delivery_date,item,unit,ordered_qty,challan_qty,unit_price,po_no,vehicle_no\n" +
@@ -831,7 +876,7 @@ function showImport() {
 
 // ---- numbers ---------------------------------------------------------------
 async function showNumbers() {
-  S.screen = "numbers"; removeDock();
+  S.screen = "numbers"; removeDock(); setTrade(null);
   setTop({ title: t("numbers"), back: showHome });
   const app = $("app");
   let m;

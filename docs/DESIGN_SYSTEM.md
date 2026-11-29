@@ -91,6 +91,17 @@ The one bold element: an inline SVG with a displacement filter for a rubber-stam
 ### Scene
 `.scene` is a fixed backdrop of three layers (`.far`, `.mid`, `.near`) plus `.sun`, `aria-hidden`. The far and mid layers are single-colour SVG silhouettes used as CSS masks, so one file serves both themes; the near layer is full-colour crates. `scene.js` sets `--sy` (scroll) and `--px` (pointer) and each layer moves a different amount. Under reduced motion nothing moves; under data saver the mid and near layers are not drawn.
 
+### Shop-type themes (`body[data-trade]`)
+The look follows the kind of shop receiving the goods. `trade` is stored on each delivery (`kirana`, `hardware`, `building`, `general`); when it is not given it is derived from the items by majority (`app/parse/aliases.py: derive_trade`), and the New delivery form lets the person pick it and previews the theme. `app.js: setTrade()` only sets `document.body.dataset.trade`; CSS does the rest.
+
+| Trade | Palette | Scene art | Sign |
+|---|---|---|---|
+| kirana | forest green bars and board, turmeric hero and keys | shopfront and awnings, shelves of jars, sacks and tins | red and cream awning band |
+| hardware | navy bars, copper keys | pegboard tools, stacked pipe ends, 3D pipes and fittings | copper and blue pipe band |
+| building / general | the default peacock and marigold dock | truck art | none |
+
+A trade block overrides only the tokens `--bar`, `--board`, `--hero`, `--action`, `--stripe-a/b` and the three `--img-*` scene images, each with a dark variant. The home list and every neutral screen stay on the default theme so the app does not change colour as the person moves between menus.
+
 ### Board and bar
 Deep peacock signs with a marigold edge. All text that is not on paper sits on one. A board switches the buttons inside it to marigold and the links to `--bar-link`.
 
@@ -116,11 +127,11 @@ The painted sign with the extruded wordmark, the truck and three crates that dro
 
 ## Enforced by tests
 
-Rendered contrast on every screen in both themes (`scripts/ui_smoke.js`, in a real browser); the art budget (each file under 12 KB, 30 KB total), that every image the CSS uses exists, is cached offline and contains no scripts or network references; that motion respects the person (`prefers-reduced-motion`, data saver).
+Rendered contrast on every screen in both themes (`scripts/ui_smoke.js`, in a real browser); the art budget (each file under 12 KB, each theme's three layers under 25 KB), that every image the CSS uses exists, is cached offline and contains no scripts or network references; that motion respects the person (`prefers-reduced-motion`, data saver).
 
 Token level:
 
-Contrast for 49 pairs in light and dark; no hex colour, font-size literal or z-index literal outside the tokens; every `var(--x)` defined; dark theme overrides only known tokens; no inline `style`, `<style>` or inline `<script>` anywhere in `web/`.
+Contrast for every token pair in six themes (light, dark, and each of kirana and hardware in both); the rendered audit also runs on the kirana and hardware receive screens; no hex colour, font-size literal or z-index literal outside the tokens; every `var(--x)` defined; dark theme overrides only known tokens; no inline `style`, `<style>` or inline `<script>` anywhere in `web/`.
 
 ## Not done
 

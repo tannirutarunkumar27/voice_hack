@@ -4,6 +4,8 @@
 
 A voice receiving check for goods arriving at a small business: a **kirana store taking stock from a distributor**, a small factory, a builder's store. The shopkeeper or storekeeper opens a delivery and speaks each line in Hindi, Hinglish or English: *"tel das carton, do phate hue"*. MaalCheck matches it to the challan, saves clean lines without interrupting, and asks one short question only when something is doubtful or costly. At the end it produces a receipt note, a list of problems, an unsent objection draft, and a payment due date (only where the supplier is eligible).
 
+The screen **changes with the shop**: a kirana delivery gets a green awning-and-shelves look, a hardware or plumbing delivery a navy-and-copper pipes-and-tools look, and everything else the default dock. The type is set per delivery (or guessed from the items).
+
 Theme: **Livelihoods and small business**, whose own example on the hackathon page is voice tools for shopkeepers and kirana stores. No API keys, no accounts, starts with one command.
 
 ## What this is not

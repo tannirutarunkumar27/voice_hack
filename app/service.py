@@ -271,7 +271,7 @@ def build_result(conn, receipt_id: int) -> dict:
         "grn_no": f"GRN-{receipt_id:05d}",
         "supplier": {"name": sup["name"], "category": sup["category"],
                      "activity": sup["activity"], "udyam_no": sup["udyam_no"]},
-        "challan_no": challan["challan_no"], "po_no": challan.get("po_no"),
+        "challan_no": challan["challan_no"], "po_no": challan.get("po_no"), "trade": challan.get("trade"),
         "vehicle_no": challan.get("vehicle_no"), "delivery_date": challan["delivery_date"],
         "received_by": rec.get("actor"), "started_at": rec.get("started_at"),
         "finalized_at": rec.get("finalized_at"),
@@ -364,7 +364,8 @@ def import_csv(conn, text: str, actor: str) -> dict:
             g = groups.setdefault(key, {"supplier": row["supplier"], "challan_no": row["challan_no"],
                                         "delivery_date": row["delivery_date"],
                                         "po_no": row.get("po_no") or None,
-                                        "vehicle_no": row.get("vehicle_no") or None, "lines": []})
+                                        "vehicle_no": row.get("vehicle_no") or None,
+                                        "trade": row.get("trade") or None, "lines": []})
             g["lines"].append(line)
         except (ValueError, KeyError) as e:
             errors.append({"row": n, "error": f"{type(e).__name__}: {e}"})
@@ -384,7 +385,7 @@ def import_csv(conn, text: str, actor: str) -> dict:
         try:
             req = ChallanIn(supplier_id=sid, challan_no=g["challan_no"],
                             delivery_date=g["delivery_date"], po_no=g["po_no"],
-                            vehicle_no=g["vehicle_no"], lines=g["lines"])
+                            vehicle_no=g["vehicle_no"], trade=g["trade"], lines=g["lines"])
         except Exception as e:
             raise db.DbError(f"challan {g['challan_no']}: {str(e).splitlines()[0]}")
         c = create_challan(conn, req, actor)

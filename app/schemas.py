@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, field_validator
 MAX_QTY = 1_000_000
 
 Category = Literal["micro", "small", "medium", "unknown"]
+Trade = Literal["kirana", "hardware", "building", "general"]
 Activity = Literal["manufacturer", "service", "trader_retail", "trader_wholesale", "unknown"]
 
 
@@ -55,6 +56,7 @@ class ChallanIn(BaseModel):
     po_no: Optional[str] = Field(default=None, max_length=40)
     vehicle_no: Optional[str] = Field(default=None, max_length=20)
     agreed_due_date: Optional[date] = None
+    trade: Optional[Trade] = None            # the shop type; worked out from the items when left out
     lines: list[ChallanLineIn] = Field(min_length=1, max_length=200)
 
     @field_validator("challan_no", "po_no", "vehicle_no", mode="before")
