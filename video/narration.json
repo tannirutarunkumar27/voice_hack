@@ -1,0 +1,106 @@
+[
+ {
+  "id": "h1",
+  "voice": "narrator",
+  "text": "When a distributor's truck reaches a kirana store, someone counts the cartons by hand and writes on the bill. Shortages and damaged goods are noticed late, if at all."
+ },
+ {
+  "id": "h2",
+  "voice": "narrator",
+  "text": "MaalCheck lets the shopkeeper just say what arrived, in Hindi, English or Hinglish."
+ },
+ {
+  "id": "o1",
+  "voice": "narrator",
+  "text": "I open today's delivery from Sharma Distributors. The screen repaints for the kind of shop, and the challan quantities stay hidden until I count."
+ },
+ {
+  "id": "c0",
+  "voice": "narrator",
+  "text": "A note on this recording. It has no microphone, so a scripted stand-in plays the browser's speech engine, and the shopkeeper's voice is synthetic. Everything after the transcript is the app's real code."
+ },
+ {
+  "id": "r0",
+  "voice": "narrator",
+  "text": "First, the ten-second round. I tap once, and the app listens for ten seconds. Item and count, with a pause between each."
+ },
+ {
+  "id": "p1",
+  "voice": "shop",
+  "text": "आटा बीस बोरी",
+  "say": "आटा बीस बोरी"
+ },
+ {
+  "id": "p2",
+  "voice": "shop",
+  "text": "साबुन छह डिब्बे",
+  "say": "साबुन छह डिब्बे"
+ },
+ {
+  "id": "p3",
+  "voice": "shop",
+  "text": "तेल दस कार्टन दो फटे हुए",
+  "say": "तेल दस कार्टन दो फटे हुए"
+ },
+ {
+  "id": "d2",
+  "voice": "narrator",
+  "text": "Atta and soap were clean, so they saved with no interruption. Oil has two torn cartons, which change what is accepted and claimed, so it asks one question. I tap among."
+ },
+ {
+  "id": "h3",
+  "voice": "narrator",
+  "text": "Now the hold to speak button, one line at a time."
+ },
+ {
+  "id": "p4",
+  "voice": "shop",
+  "text": "बिस्कुट दस कार्टन",
+  "say": "बिस्कुट दस कार्टन"
+ },
+ {
+  "id": "s5",
+  "voice": "narrator",
+  "text": "The order said twelve, but the challan lists ten. It will not call that a shortage by itself. I tap supplier is short."
+ },
+ {
+  "id": "f1",
+  "voice": "narrator",
+  "text": "On a recount, atta is nineteen. I fix it on the keypad, and the correction is kept in the record."
+ },
+ {
+  "id": "r1",
+  "voice": "narrator",
+  "text": "Finish. The receipt is stamped, the problems are listed, and the objection draft is ready, but never sent."
+ },
+ {
+  "id": "r2",
+  "voice": "narrator",
+  "text": "Sharma is a wholesale trader, so the delayed-payment law does not apply. The app says not determined."
+ },
+ {
+  "id": "v1",
+  "voice": "narrator",
+  "text": "Every receipt has a check code that the supplier can verify on a public page, with no login."
+ },
+ {
+  "id": "w1",
+  "voice": "narrator",
+  "text": "For a hardware store, the same app repaints in navy and copper."
+ },
+ {
+  "id": "x1",
+  "voice": "narrator",
+  "text": "Voice receiving is not new. This one needs no keys, understands Hindi numbers, and is built around when to ask."
+ },
+ {
+  "id": "x2",
+  "voice": "narrator",
+  "text": "On our own typed test lines, none of seventy-four was saved wrong without a question. Real speech is not tested yet, and savings are not measured."
+ },
+ {
+  "id": "x3",
+  "voice": "narrator",
+  "text": "Built with an AI coding assistant. The code is public on GitHub. Thank you."
+ }
+]
