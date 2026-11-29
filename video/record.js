@@ -28,9 +28,10 @@ const standIn = () => {
   }
   window.SpeechRecognition = R;
   // Emit the words of a phrase over `ms`, then the final transcript, to whichever recogniser the app has started.
-  window.__say = (text, ms) => new Promise((resolve) => {
+  window.__say = (text, ms) => new Promise((resolve, reject) => {
+    const giveUp = Date.now() + 8000;
     const go = () => {
-      const r = active; if (!r) { setTimeout(go, 40); return; }
+      const r = active; if (!r) { if (Date.now() > giveUp) reject(new Error("the app never started listening")); else setTimeout(go, 40); return; }
       const words = text.split(/\s+/); let i = 0;
       const emit = (txt, fin) => { const alt = [{ transcript: txt }]; alt.isFinal = fin; r.onresult && r.onresult({ results: [alt] }); };
       const tick = () => {
@@ -108,7 +109,8 @@ const standIn = () => {
   // A shopkeeper clip: its audio starts now, and the stand-in reveals the same words while it plays.
   const SHOP = async (id) => {
     const start = now(); timeline.push({ id, start });
-    await page.evaluate(([t, ms]) => window.__say(t, ms), [TXT[id], D[id] * 1000]);
+    try { await page.evaluate(([t, ms]) => window.__say(t, ms), [TXT[id], D[id] * 1000]); }
+    catch (e) { await page.screenshot({ path: OUT + "/fail_" + id + ".png" }).catch(() => {}); throw e; }
     const rest = start + D[id] + 0.2 - now();
     if (rest > 0) await wait(rest);
   };
