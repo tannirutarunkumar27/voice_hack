@@ -123,11 +123,11 @@ const standIn = () => {
   await N("c0", async () => { await setBadge(BADGE); await wait(1.0); });
 
   // The ten-second round: one tap, three phrases with pauses, the app saves or questions each.
-  await N("r0", async () => { await wait(2.0); await tap(page.locator("#round")); });
-  const roundStart = now();
-  await wait(0.6); await SHOP("p1");
-  await wait(0.9); await SHOP("p2");
-  await wait(0.9); await SHOP("p3");
+  let roundStart = 0;
+  await N("r0", async (s0) => { await waitUntil(s0, "r0", 0.9); await tap(page.locator("#round")); roundStart = now(); });
+  await wait(0.4); await SHOP("p1");
+  await wait(0.7); await SHOP("p2");
+  await wait(0.7); await SHOP("p3");
   await sheet.waitFor();
   await waitFor10(roundStart);
   async function waitFor10(t) { const r = t + 10.4 - now(); if (r > 0) await wait(r); }
