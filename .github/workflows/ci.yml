@@ -1,0 +1,75 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    name: Unit and API tests, accuracy gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q
+      - name: Accuracy report (the gate is in pytest; this prints the detail)
+        run: python scripts/measure.py
+
+  browser:
+    name: Browser test, both themes, with and without a PIN
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: pip install -r requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - name: Run the product in a real browser
+        run: |
+          for MODE in open pin; do
+            for SCHEME in light dark; do
+              rm -f /tmp/ci.db*
+              if [ "$MODE" = pin ]; then export MAALCHECK_PIN=4821 PIN=4821; else unset MAALCHECK_PIN PIN; fi
+              MAALCHECK_DB=/tmp/ci.db uvicorn app.main:app --port 8020 &
+              SERVER=$!
+              for i in $(seq 1 30); do curl -sf http://127.0.0.1:8020/api/health >/dev/null && break; sleep 1; done
+              echo "== $MODE / $SCHEME =="
+              BASE=http://127.0.0.1:8020 SCHEME=$SCHEME node scripts/ui_smoke.js
+              kill $SERVER; wait $SERVER 2>/dev/null || true
+            done
+          done
+
+  docker:
+    name: Fresh clone, docker compose up, no keys
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start with no .env file and no secrets
+        run: docker compose up -d --build
+      - name: Wait for the health check
+        run: |
+          for i in $(seq 1 40); do
+            curl -sf http://127.0.0.1:8000/api/health && break
+            sleep 2
+          done
+          curl -sf http://127.0.0.1:8000/api/health
+      - name: The main screen and the seeded deliveries are there
+        run: |
+          curl -sf http://127.0.0.1:8000/ | grep -q "MaalCheck"
+          curl -sf http://127.0.0.1:8000/api/deliveries | grep -q "CH-2026-0481"
+          curl -sf -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8000/img/truck.svg
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs
+      - run: docker compose down -v

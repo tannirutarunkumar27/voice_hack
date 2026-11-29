@@ -9,7 +9,7 @@ const S = {
   result: null,
   heard: "", flashId: null, lineT0: 0, lastPressAt: 0,
   sheet: null, pending: [],
-  blind: true, speechLang: "hi-IN", tts: false,
+  blind: true, speechLang: "hi-IN", tts: false, confirmAll: false,
   online: navigator.onLine, finishing: false,
 };
 const R = {};                   // live DOM references for the receive screen
@@ -36,7 +36,8 @@ function fill(el, ...kids) { el.replaceChildren(...kids.flat(Infinity).filter((k
 function setTop({ title, back, noSettings }) {
   $("toast").replaceChildren();
   fill($("top"),
-    back ? h("button", { class: "link", type: "button", onclick: back }, t("back")) : null,
+    back ? h("button", { class: "link", type: "button", onclick: back }, t("back"))
+         : h("img", { class: "badge", src: "/img/crate-marigold.svg", alt: "" }),
     h("div", { class: "title" }, title),
     noSettings ? null : h("button", { class: "link", type: "button", onclick: showSettings }, t("settings")));
 }
@@ -57,7 +58,7 @@ function errorText(e) {
 }
 function showError(e) { toast(errorText(e)); }
 function renderError(container, e, retry) {
-  container.replaceChildren(h("div", { class: "stack" },
+  container.replaceChildren(h("div", { class: "slip pad stack" },
     h("p", { class: "errlist", role: "alert" }, errorText(e)),
     h("button", { class: "btn", type: "button", onclick: retry }, t("retry"))));
 }
@@ -67,12 +68,24 @@ function labelOf(cl) { return cl ? (cl.item_label || cl.item) : ""; }
 const span = (...kids) => h("span", {}, ...kids);
 
 // ---- home -----------------------------------------------------------------
+// The painted sign, the truck and the crates. The crates drop in once per visit.
+function hero() {
+  const crate = (c) => h("div", { class: `crate ${c}${S.heroPlayed ? "" : " drop"}` });
+  const el = h("section", { class: "hero" },
+    h("div", { class: "board" }, h("h1", { class: "wordmark" }, "MaalCheck"), h("p", {}, t("tagline"))),
+    h("div", { class: "road", "aria-hidden": "true" },
+      h("img", { class: "truck", src: "/img/truck.svg", alt: "", width: "300", height: "150" }),
+      h("div", { class: "stack3" }, crate("c1"), crate("c2"), crate("c3"))));
+  S.heroPlayed = true;
+  return el;
+}
+
 async function showHome() {
   S.screen = "home"; S.rid = null; S.st = null; S.pending = []; S.sheet = null;
   store.del("rid"); removeDock(); $("sheet-root").replaceChildren();
-  setTop({ title: t("app_name") });
+  setTop({ title: t("deliveries") });
   const app = $("app");
-  app.replaceChildren(h("p", { class: "muted" }, t("loading")));
+  app.replaceChildren(h("div", { class: "board" }, t("loading")));
   let list;
   try { list = await api("/api/deliveries"); } catch (e) { return renderError(app, e, showHome); }
 
@@ -80,18 +93,18 @@ async function showHome() {
     const state = c.receipt_status === "final" ? "final" : c.receipt_status === "open" ? "open" : "new";
     return h("button", { class: "delivery", type: "button", onclick: () => openDelivery(c) },
       h("div", {},
-        h("div", { class: "no" }, c.challan_no),
+        h("span", { class: "plate" }, c.challan_no),            // the challan number on a yellow plate
         h("div", { class: "muted small" }, c.supplier_name),
         h("div", { class: "muted small" }, c.delivery_date + "   " + t("lines_n", { n: c.line_count }))),
       h("div", { class: "state " + state }, t("status_" + state)));
   });
   app.replaceChildren(h("div", { class: "stack" },
-    h("p", { class: "muted" }, t("tagline")),
-    rows.length ? h("div", { class: "deliveries" }, rows) : h("p", { class: "slip pad" }, t("none_yet")),
-    h("div", { class: "row" },
+    hero(),
+    rows.length ? h("div", { class: "deliveries tilt" }, rows) : h("p", { class: "slip pad" }, t("none_yet")),
+    h("div", { class: "board row" },
       h("button", { class: "btn grow", type: "button", onclick: showNewDelivery }, t("new_delivery")),
-      h("button", { class: "btn quiet grow", type: "button", onclick: showImport }, t("import_csv"))),
-    h("button", { class: "link", type: "button", onclick: showNumbers }, t("numbers"))));
+      h("button", { class: "btn quiet grow", type: "button", onclick: showImport }, t("import_csv")),
+      h("button", { class: "link", type: "button", onclick: showNumbers }, t("numbers")))));
 }
 
 function openDelivery(c) {
@@ -283,6 +296,7 @@ async function submitLine(transcript, alts, ms) {
     ms_to_save: ms != null ? ms : (S.lineT0 ? Date.now() - S.lineT0 : null),
     client_id: uid(),
     speech_lang: S.speechLang,
+    confirm_all: S.confirmAll,
   };
   await sendLine(body, S.rid);
 }
@@ -415,7 +429,7 @@ function renderSheet() {
 }
 
 // The number we heard, large, with its Hindi word: checked by eye and ear at once.
-const BIGNUM_KINDS = new Set(["confirm_count", "confirm_value", "among_or_extra", "confirm_part_ship"]);
+const BIGNUM_KINDS = new Set(["confirm_count", "confirm_value", "confirm_all", "among_or_extra", "confirm_part_ship"]);
 function bigNumber(q) {
   const d = (q && q.draft) || {};
   if (!BIGNUM_KINDS.has(q.kind) || d.counted == null) return null;
@@ -482,6 +496,8 @@ function describe(q) {
     }
     case "confirm_count":
       return { title: t("q_count", v), options: [yes("yes"), again()] };
+    case "confirm_all":
+      return { title: t("q_all", v), options: [yes("yes"), again()] };
     case "confirm_value":
       return { title: t("q_value", { ...v, value: Math.round(d.counted * (cl ? cl.unit_price : 0)).toLocaleString("en-IN") }),
         options: [yes("yes"), again()] };
@@ -507,7 +523,7 @@ async function answer(q, over, tag) {
     counted: d.counted != null ? d.counted : null,
     damaged: d.damaged != null ? d.damaged : 0,
     answered: [...(d.answered || []), q.kind],
-    damage_ambiguous: !!d.damage_ambiguous, damage_unknown: !!d.damage_unknown,
+    damage_ambiguous: !!d.damage_ambiguous, damage_unknown: !!d.damage_unknown, confirm_all: !!d.confirm_all,
     damage_phrase: d.damage_phrase || null,
     part_ship: d.part_ship != null ? d.part_ship : null,
     spoken_unit: d.spoken_unit || null,
@@ -607,7 +623,7 @@ async function showResult(src, justFinalized) {
   const app = $("app");
   let r = src;
   if (typeof src === "number") {
-    app.replaceChildren(h("p", { class: "muted" }, t("loading")));
+    app.replaceChildren(h("div", { class: "board" }, t("loading")));
     try { r = await api(`/api/receipt/${src}/result`); } catch (e) { return renderError(app, e, () => showResult(src)); }
   }
   renderResult(r, !!justFinalized);
@@ -663,16 +679,16 @@ function renderResult(r, land) {
     r.received_by ? h("div", {}, `${t("by")} ${r.received_by}`) : null);
 
   app.replaceChildren(h("div", { class: "stack" },
-    h("section", { class: "slip result" }, stampEl(r, land), h("h2", {}, r.grn_no), meta, table,
+    h("section", { class: "slip result tilt" }, stampEl(r, land), h("h2", {}, r.grn_no), meta, table,
       h("div", { class: "stack spaced" }, problems), dueEl, objection,
       h("p", { class: "small muted spaced" }, t("check_code") + " ",
         h("span", { class: "code" }, codeOf(r) || "-"), h("br"),
         h("span", { class: r.audit.chain_ok ? "" : "chain bad" }, r.audit.chain_ok ? t("chain_ok") : t("chain_bad")))),
-    h("div", { class: "row noprint" },
+    h("div", { class: "board row noprint" },
       h("button", { class: "btn grow", type: "button", onclick: () => shareNote(r) }, t("share")),
       h("a", { class: "btn quiet grow as-link", href: `/api/receipt/${r.receipt_id}/export.csv`, download: "" }, t("csv")),
       h("button", { class: "btn quiet grow", type: "button", onclick: () => window.print() }, t("print"))),
-    h("button", { class: "link noprint", type: "button", onclick: showHome }, t("new_receipt"))));
+    h("div", { class: "board row noprint" }, h("button", { class: "link", type: "button", onclick: showHome }, t("new_receipt")))));
 }
 
 async function shareNote(r) {
@@ -778,7 +794,7 @@ function showImport() {
   const pick = h("input", { class: "input", type: "file", accept: ".csv,text/csv", "aria-label": t("csv_pick"),
     onchange: async () => {
       const f = pick.files[0]; if (!f) return;
-      out.replaceChildren(h("p", { class: "muted" }, t("loading")));
+      out.replaceChildren(h("div", { class: "board" }, t("loading")));
       try {
         const r = await api("/api/deliveries/import", { method: "POST", body: await f.text() });
         const n = r.created.length;
@@ -806,7 +822,7 @@ async function showNumbers() {
   const none = t("m_none");
   const sec = (ms) => (ms == null ? none : (ms / 1000).toFixed(1) + " s");
   const row = (k, v) => h("div", {}, h("dt", {}, t(k)), h("dd", {}, v == null ? none : String(v)));
-  app.replaceChildren(h("div", { class: "slip form" }, h("h2", {}, t("numbers_title")),
+  app.replaceChildren(h("div", { class: "slip form tilt" }, h("h2", {}, t("numbers_title")),
     h("dl", { class: "metrics" },
       row("m_receipts", m.receipts_final), row("m_lines", m.lines_saved), row("m_clean", m.lines_saved_clean),
       row("m_questions", m.questions_raised), row("m_qpr", m.questions_per_receipt),
@@ -829,6 +845,8 @@ function showSettings() {
     onchange: () => { S.blind = blind.checked; store.set("blind", S.blind); } });
   const tts = h("input", { type: "checkbox", id: "tts", checked: S.tts,
     onchange: () => { S.tts = tts.checked; store.set("tts", S.tts); } });
+  const confirmAll = h("input", { type: "checkbox", id: "confirmall", checked: S.confirmAll,
+    onchange: () => { S.confirmAll = confirmAll.checked; store.set("confirmAll", S.confirmAll); } });
   const sl = h("select", { class: "input", id: "sl", onchange: () => { S.speechLang = sl.value; store.set("speechLang", S.speechLang); } },
     h("option", { value: "hi-IN" }, "हिन्दी (hi-IN)"), h("option", { value: "en-IN" }, "English (en-IN)"));
   sl.value = S.speechLang;
@@ -840,6 +858,8 @@ function showSettings() {
     h("div", { class: "field" }, h("label", { for: "sl" }, t("speech_lang")), sl),
     h("div", { class: "checkrow" }, blind, h("div", {}, h("label", { for: "blind" }, t("blind")), h("div", { class: "muted small" }, t("blind_help")))),
     h("div", { class: "checkrow" }, tts, h("label", { for: "tts" }, t("read_aloud"))),
+    h("div", { class: "checkrow" }, confirmAll, h("div", {}, h("label", { for: "confirmall" }, t("confirm_all")),
+      h("div", { class: "muted small" }, t("confirm_all_help")))),
     learned));
   loadLearnedWords(learned);
 }
@@ -905,6 +925,7 @@ async function boot() {
   S.blind = store.get("blind", true);
   S.speechLang = store.get("speechLang", "hi-IN");
   S.tts = store.get("tts", false);
+  S.confirmAll = store.get("confirmAll", false);
   registerWorker();
   if (!bootedOnce) {
     window.addEventListener("online", () => { S.online = true; updateBanner(); flushOutbox(); });

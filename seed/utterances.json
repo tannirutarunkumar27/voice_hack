@@ -401,6 +401,135 @@
     "steel forty piece",
     "still 40 piece"
    ]
+  },
+  {
+   "speaker": "E",
+   "noise": true,
+   "transcript": "steel for ty piece",
+   "expect_item": "steel_rod",
+   "expect_counted": null,
+   "expect_damaged": 0,
+   "should_ask": true,
+   "why": "noise: 'forty' split into two words, count unreadable"
+  },
+  {
+   "speaker": "E",
+   "noise": true,
+   "transcript": "steel 14 piece",
+   "expect_item": "steel_rod",
+   "expect_counted": 40,
+   "expect_damaged": 0,
+   "should_ask": true,
+   "why": "noise: 40 heard as 14 (teens/tens), engine's alternative has 40",
+   "alternatives": [
+    "steel 14 piece",
+    "steel 40 piece"
+   ]
+  },
+  {
+   "speaker": "E",
+   "noise": true,
+   "transcript": "sariya paanch sau piece",
+   "expect_item": "steel_rod",
+   "expect_counted": 40,
+   "expect_damaged": 0,
+   "should_ask": true,
+   "why": "noise: 50 heard as 500"
+  },
+  {
+   "speaker": "E",
+   "noise": true,
+   "transcript": "paint tees box",
+   "expect_item": "paint",
+   "expect_counted": 10,
+   "expect_damaged": 0,
+   "should_ask": true,
+   "why": "noise: das heard as tees (10 as 30)"
+  },
+  {
+   "speaker": "E",
+   "noise": true,
+   "transcript": "paint das box phat gaya",
+   "expect_item": "paint",
+   "expect_counted": 10,
+   "expect_damaged": null,
+   "should_ask": true,
+   "why": "noise: damage word, no count"
+  },
+  {
+   "speaker": "E",
+   "noise": true,
+   "transcript": "cement ninety eight bag",
+   "expect_item": "cement",
+   "expect_counted": 98,
+   "expect_damaged": 0,
+   "should_ask": true,
+   "why": "English number words; part shipment still asked"
+  },
+  {
+   "speaker": "E",
+   "noise": true,
+   "transcript": "steel forty five piece",
+   "expect_item": "steel_rod",
+   "expect_counted": 40,
+   "expect_damaged": 0,
+   "should_ask": true,
+   "why": "noise: 40 heard as 45"
+  },
+  {
+   "speaker": "E",
+   "noise": true,
+   "transcript": "sariya chaalis piece",
+   "expect_item": "steel_rod",
+   "expect_counted": 40,
+   "expect_damaged": 0,
+   "should_ask": false,
+   "why": "spelling variant of chalis: clean save"
+  },
+  {
+   "speaker": "E",
+   "noise": true,
+   "transcript": "paint dus box",
+   "expect_item": "paint",
+   "expect_counted": 10,
+   "expect_damaged": 0,
+   "should_ask": false,
+   "why": "spelling variant of das: clean save"
+  },
+  {
+   "speaker": "E",
+   "noise": true,
+   "transcript": "steel chalees piece",
+   "expect_item": "steel_rod",
+   "expect_counted": 40,
+   "expect_damaged": 0,
+   "should_ask": false,
+   "why": "spelling variant of chalis: clean save"
+  },
+  {
+   "speaker": "E",
+   "noise": true,
+   "transcript": "paint das box noise noise",
+   "expect_item": "paint",
+   "expect_counted": 10,
+   "expect_damaged": 0,
+   "should_ask": false,
+   "why": "stray words around the item: clean save"
+  },
+  {
+   "speaker": "E",
+   "noise": true,
+   "transcript": "sariya 40 piece",
+   "expect_item": "steel_rod",
+   "expect_counted": 40,
+   "expect_damaged": 0,
+   "should_ask": false,
+   "why": "engine alternatives agree after a noisy first pass",
+   "alternatives": [
+    "sariya 40 piece",
+    "sariya forty piece",
+    "saria 40 piece"
+   ]
   }
  ]
 }

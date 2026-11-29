@@ -34,21 +34,43 @@ def _ratio(a, b):
 
 # (what it is, foreground token, background token, minimum ratio)
 PAIRS = [
-    ("body text on slip", "ink", "slip", 4.5), ("body text on page", "ink", "dock", 4.5),
-    ("text on yellow sheet", "ink", "yellow", 4.5), ("text on pink row", "ink", "pink", 4.5),
-    ("muted on slip", "muted", "slip", 4.5), ("muted on page", "muted", "dock", 4.5),
-    ("muted on pink", "muted", "pink", 4.5), ("muted on yellow", "muted", "yellow", 4.5),
-    ("blue on slip", "blue", "slip", 4.5), ("blue on page", "blue", "dock", 4.5),
-    ("blue on pink", "blue", "pink", 4.5), ("blue on yellow", "blue", "yellow", 4.5),
-    ("violet on slip", "violet", "slip", 4.5), ("violet on page", "violet", "dock", 4.5),
-    ("error text on slip", "danger", "slip", 4.5), ("error text on page", "danger", "dock", 4.5),
-    ("error text on yellow", "danger", "yellow", 4.5), ("error text on pink", "danger", "pink", 4.5),
+    # paper surfaces: where all reading happens
+    ("body text on slip", "ink", "slip", 4.5), ("text on yellow sheet", "ink", "yellow", 4.5),
+    ("text on pink row", "ink", "pink", 4.5),
+    ("muted on slip", "muted", "slip", 4.5), ("muted on pink", "muted", "pink", 4.5),
+    ("muted on yellow", "muted", "yellow", 4.5),
+    ("blue on slip", "blue", "slip", 4.5), ("blue on pink", "blue", "pink", 4.5),
+    ("blue on yellow", "blue", "yellow", 4.5), ("violet on slip", "violet", "slip", 4.5),
+    ("error text on slip", "danger", "slip", 4.5), ("error text on yellow", "danger", "yellow", 4.5),
+    ("error text on pink", "danger", "pink", 4.5),
     ("asked mark on slip", "warn-ink", "slip", 4.5), ("asked mark on pink", "warn-ink", "pink", 4.5),
-    ("label on blue button", "on-accent", "blue", 4.5), ("label on red (listening)", "on-accent", "pink-edge", 4.5),
-    ("label on violet (finish)", "on-accent", "violet", 4.5),
     ("toast text", "dock", "ink", 4.5),
-    ("input border vs slip", "field-edge", "slip", 3.0), ("input border vs page", "field-edge", "dock", 3.0),
-    ("focus ring vs page", "focus", "dock", 3.0), ("focus ring vs slip", "focus", "slip", 3.0),
+    # the scene: only atmosphere, but its text tokens must stay readable if ever used
+    ("scene text, top of sky", "scene-ink", "sky-top", 4.5), ("scene text, middle", "scene-ink", "sky-mid", 4.5),
+    ("scene text, horizon", "scene-ink", "sky-low", 4.5),
+    ("scene muted, top", "scene-muted", "sky-top", 4.5), ("scene muted, middle", "scene-muted", "sky-mid", 4.5),
+    ("scene muted, horizon", "scene-muted", "sky-low", 4.5),
+    ("scene link, top", "scene-link", "sky-top", 4.5), ("scene link, middle", "scene-link", "sky-mid", 4.5),
+    ("scene link, horizon", "scene-link", "sky-low", 4.5),
+    # bar and boards (painted signs): where text sits when it is not on paper
+    ("bar text", "on-bar", "bar", 4.5), ("bar link", "bar-link", "bar", 4.5),
+    ("board text", "on-board", "board", 4.5), ("board accent (wordmark)", "board-accent", "board", 4.5),
+    ("focus ring on bar", "focus-on-dark", "bar", 3.0), ("focus ring on board", "focus-on-dark", "board", 3.0),
+    # buttons
+    ("peacock button label", "on-action", "action", 4.5),
+    ("quiet button on slip", "action-text", "slip", 4.5), ("quiet button on yellow", "action-text", "yellow", 4.5),
+    ("quiet button on pink", "action-text", "pink", 4.5),
+    ("peacock button edge vs slip", "action-edge", "slip", 3.0),
+    ("peacock button vs yellow sheet", "action", "yellow", 3.0),
+    ("hero (speak) label", "on-hero", "hero", 4.5), ("hero button vs bar", "hero", "bar", 3.0),
+    ("hero button on board", "hero", "board", 3.0),
+    ("listening label", "on-accent", "live", 4.5), ("listening button rim vs bar", "on-bar", "bar", 3.0),
+    ("finish-ready label", "on-accent", "violet", 4.5), ("finish-ready edge vs bar", "on-bar", "bar", 3.0),
+    ("plate text", "on-plate", "plate", 4.5),
+    # field and focus on paper
+    ("input border vs slip", "field-edge", "slip", 3.0),
+    ("focus ring vs slip", "focus", "slip", 3.0), ("focus ring vs yellow", "focus", "yellow", 3.0),
+    ("focus ring vs pink", "focus", "pink", 3.0),
 ]
 
 
@@ -75,9 +97,16 @@ def test_no_literal_type_sizes_or_layers_outside_the_tokens():
     assert re.findall(r"z-index:\s*[0-9]+", body) == []
 
 
+# set by scene.js at run time, not in the stylesheet
+RUNTIME_VARS = {"--sy", "--px", "--rx", "--ry"}
+
+
 def test_every_variable_used_is_defined():
+    """A var(--x) must be a root token, a component-scoped variable declared
+    somewhere in the stylesheet (e.g. --edge on a key), or one scene.js sets."""
     used = set(re.findall(r"var\((--[a-z0-9-]+)", CSS))
-    assert used <= set(DARK_TOKENS), used - set(DARK_TOKENS)
+    declared = set(re.findall(r"(--[a-z0-9-]+)\s*:", CSS))
+    assert used <= declared | RUNTIME_VARS, used - declared - RUNTIME_VARS
 
 
 def test_dark_theme_only_overrides_known_tokens():
@@ -93,3 +122,39 @@ def test_no_inline_styles_so_a_strict_csp_can_stay_on():
         text = f.read_text(encoding="utf-8")
         assert " style=" not in text and "<style" not in text, f.name
         assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", text), f"inline script in {f.name}"
+
+
+# ---- the art: every file referenced exists, stays small, and is cached for offline use ----
+IMG = WEB / "img"
+BUDGET = 12_000          # bytes per image on a low-end phone (the crate cluster is the largest)
+
+
+def test_every_image_the_css_uses_exists():
+    for ref in set(re.findall(r"url\((/img/[a-z0-9.-]+)\)", CSS)):
+        assert (WEB / ref.lstrip("/")).exists(), ref
+
+
+def test_images_are_small_enough_for_a_low_end_phone():
+    sizes = {f.name: f.stat().st_size for f in IMG.glob("*.svg")}
+    assert sizes, "no art found"
+    assert {n: b for n, b in sizes.items() if b > BUDGET} == {}
+    assert sum(sizes.values()) < 30_000, sizes
+
+
+def test_art_is_cached_for_offline_use():
+    sw = (WEB / "sw.js").read_text(encoding="utf-8")
+    for f in IMG.glob("*.svg"):
+        assert f"/img/{f.name}" in sw, f"{f.name} missing from the service worker shell"
+
+
+def test_art_needs_no_network_and_no_scripts():
+    for f in IMG.glob("*.svg"):
+        text = f.read_text(encoding="utf-8")
+        assert "http://" not in text.replace("http://www.w3.org/2000/svg", "") and "https://" not in text, f.name
+        assert "<script" not in text and "onload" not in text, f.name
+
+
+def test_motion_stops_when_the_person_asks():
+    assert "prefers-reduced-motion: reduce" in CSS
+    js = (WEB / "scene.js").read_text(encoding="utf-8")
+    assert "prefers-reduced-motion" in js and "saveData" in js

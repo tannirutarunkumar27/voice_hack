@@ -174,3 +174,27 @@ def test_old_idempotency_keys_are_pruned(client, tmp_path):
 
 def test_health_does_not_walk_the_log(client):
     assert set(client.get("/api/health").json()) == {"status", "version", "audit_events"}
+
+
+# ---- opt-in "confirm every count" -------------------------------------------------------
+def test_confirm_every_count_is_off_by_default(client):
+    rid = start(client)
+    assert say(client, rid, "steel 40 piece")["status"] == "saved"
+
+
+def test_confirm_every_count_reads_a_clean_line_back_once(client):
+    rid = start(client)
+    q = say(client, rid, "steel 40 piece", confirm_all=True)
+    assert q["status"] == "question" and q["kind"] == "confirm_all"
+    assert q["draft"]["counted"] == 40 and q["draft"]["counted_words"] == "चालीस"
+    assert client.get(f"/api/receipt/{rid}").json()["lines"] == []            # nothing saved yet
+    body = {"line_id": q["line_id"], "counted": 40, "damaged": 0, "confirm_all": True,
+            "answered": q["draft"]["answered"] + ["confirm_all"]}
+    done = client.post(f"/api/receipt/{rid}/resolve", json=body).json()
+    assert done["status"] == "saved" and done["line"]["asked"] is True        # and it asked only once
+
+
+def test_confirm_every_count_does_not_skip_the_other_questions(client):
+    rid = start(client)
+    q = say(client, rid, "cement 98 bag", confirm_all=True)
+    assert q["kind"] == "confirm_part_ship"                                   # the real doubt comes first

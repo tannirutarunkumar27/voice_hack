@@ -107,7 +107,7 @@ def add_line(conn, receipt_id: int, req: LineIn, actor: str) -> dict:
     if req.forced_line_id is not None and mr.line is not None and u.item_text:
         learned = db.learn_alias(conn, u.item_text, mr.line.item, receipt_id, actor)
 
-    decision = decide(u, mr)
+    decision = decide(u, mr, confirm_all=req.confirm_all)
     if decision.needs_question:
         resp = _question_payload(conn, receipt_id, decision, req.transcript, actor)
         outcome, line_id = decision.question.kind, decision.question.line_id
@@ -151,7 +151,7 @@ def resolve(conn, receipt_id: int, req: ResolveIn, actor: str) -> dict:
         damage_ambiguous=req.damage_ambiguous,
         damage_unknown=req.damage_unknown,
         spoken_unit=req.spoken_unit,
-        answered=answered, raw=req.raw, part_ship=req.part_ship)
+        answered=answered, raw=req.raw, part_ship=req.part_ship, confirm_all=req.confirm_all)
 
     if decision.needs_question:
         resp = _question_payload(conn, receipt_id, decision, req.raw, actor)

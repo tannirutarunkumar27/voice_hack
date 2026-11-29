@@ -87,6 +87,7 @@ class LineIn(BaseModel):
     ms_to_save: Optional[int] = Field(default=None, ge=0, le=600_000)
     client_id: Optional[str] = Field(default=None, max_length=64)
     speech_lang: Optional[str] = Field(default=None, max_length=10)   # hi-IN / en-IN, for field logs
+    confirm_all: bool = False                                         # "confirm every count" mode
 
     @field_validator("alternatives")
     @classmethod
@@ -107,6 +108,7 @@ class ResolveIn(BaseModel):
     part_ship: Optional[bool] = None
     spoken_unit: Optional[str] = Field(default=None, max_length=20)
     raw: str = Field(default="", max_length=300)
+    confirm_all: bool = False
     ms_to_save: Optional[int] = Field(default=None, ge=0, le=600_000)
     client_id: Optional[str] = Field(default=None, max_length=64)
 

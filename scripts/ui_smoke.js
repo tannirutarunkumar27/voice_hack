@@ -17,9 +17,42 @@ const BASE = process.env.BASE || "http://127.0.0.1:8020";
 const SHOTS = process.env.SHOTS || "";
 let step = 0;
 
+/* Runs inside the page. Finds every visible piece of text, works out its real
+   background by walking up to the first opaque one, and returns whatever is under
+   WCAG AA (4.5:1, or 3:1 for large text). This is what catches a scoped CSS
+   variable that overrides a token: the token tests cannot see what renders. */
+function contrastAudit() {
+  const parse = (c) => { const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(",").map(parseFloat); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
+  const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  const lum = (c) => 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+  const mix = (fg, bg, a) => ({ r: fg.r * a + bg.r * (1 - a), g: fg.g * a + bg.g * (1 - a), b: fg.b * a + bg.b * (1 - a) });
+  const bgOf = (el) => { for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c.a >= 0.99) return c; } return { r: 255, g: 255, b: 255, a: 1 }; };
+  const opacityOf = (el) => { let o = 1; for (let e = el; e; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity); return o; };
+  const bad = [];
+  const roots = document.querySelectorAll("main, #top, .dock, .sheet, #banner, #toast");
+  for (const root of roots) {
+    for (const el of root.querySelectorAll("*")) {
+      const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+      if (!own || el.closest("svg") || el.matches(":disabled") || el.closest("[aria-busy='true']")) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === "hidden" || cs.display === "none" || !el.getClientRects().length) continue;
+      const bg = bgOf(el);
+      const fgc = parse(cs.color);
+      const o = opacityOf(el);
+      const fg = mix(fgc, bg, fgc.a * o);
+      const hi = Math.max(lum(fg), lum(bg)), lo = Math.min(lum(fg), lum(bg));
+      const ratio = (hi + 0.05) / (lo + 0.05);
+      const size = parseFloat(cs.fontSize), bold = parseInt(cs.fontWeight, 10) >= 700;
+      const need = size >= 24 || (size >= 18.66 && bold) ? 3 : 4.5;
+      if (ratio < need) bad.push({ text: el.textContent.trim().slice(0, 30), ratio: +ratio.toFixed(2), need, tag: el.tagName.toLowerCase() + "." + el.className });
+    }
+  }
+  return bad;
+}
+
 (async () => {
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "en-IN" });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "en-IN", colorScheme: process.env.SCHEME || "light" });
   const page = await ctx.newPage();
   const problems = [];
   page.on("console", (m) => {
@@ -35,7 +68,8 @@ let step = 0;
   };
   const sheet = () => page.locator(".sheet");
   const sheetText = async () => (await page.locator(".sheet .q").textContent()).trim();
-  const settle = () => page.waitForTimeout(350);          // let the sheet finish rising
+  const settle = () => page.waitForTimeout(350);
+  const audit = async (label) => { const bad = await page.evaluate(contrastAudit); assert.deepStrictEqual(bad, [], `rendered contrast failed on ${label}: ` + JSON.stringify(bad.slice(0, 6))); };          // let the sheet finish rising
   const key = async (digits) => { for (const d of digits) await page.click(`.keypad button:text-is("${d}")`); await page.click(".keypad .go"); };
 
   // ---- login (only when the server was started with MAALCHECK_PIN; pass the same PIN here) ----
@@ -53,14 +87,17 @@ let step = 0;
   assert.strictEqual(await page.locator(".delivery").count(), 2, "two seeded deliveries");
   assert.ok(!(await page.locator("#top").textContent()).includes("null"), "no literal 'null' in the top bar");
   await shot("home");
+  await audit("home");
 
   // ---- receive: blind count, chained questions ----
   await page.click('.delivery:has-text("0481")');
   await page.waitForSelector(".ledger .line");
   assert.ok(!(await page.locator(".ledger").textContent()).includes("Challan"), "challan quantity hidden until counted");
+  await audit("receive");
 
   await say("cement 98 bag do phate hue");
   await sheet().waitFor(); await settle(); await shot("question_among");
+  await audit("question sheet");
   assert.match(await sheetText(), /among the 98/i);
   await page.click('.sheet .opt:has-text("Among")');
   await page.waitForSelector('.sheet .q:has-text("part shipment")');
@@ -98,6 +135,7 @@ let step = 0;
   await page.click("#finish");
   await page.waitForSelector(".slip.result");
   await page.waitForTimeout(600); await shot("result");
+  await audit("result slip");
   assert.ok(await page.locator(".stamp svg").count(), "stamp shown");
   assert.match(await page.locator(".result h2").textContent(), /GRN-\d{5}/);
   assert.ok((await page.locator(".problem-strip").count()) >= 2, "problems listed");
@@ -144,6 +182,7 @@ let step = 0;
   await page.waitForSelector(".metrics");
   assert.match(await page.locator(".metrics").textContent(), /Clean lines later corrected\s*1/, "the corrected clean line is counted");
   await shot("numbers");
+  await audit("numbers");
 
   // ---- new delivery + supplier ----
   await page.click(".top .link:has-text('Back')");
@@ -160,6 +199,7 @@ let step = 0;
   await page.locator(".item-row input").nth(3).fill("20");
   await page.locator(".item-row input").nth(4).fill("20");
   await shot("new_delivery_form");
+  await audit("new delivery form");
   await page.click('button:has-text("Save delivery")');
   await page.waitForSelector('.delivery:has-text("R-77")');
 
@@ -169,10 +209,27 @@ let step = 0;
     "supplier,challan_no,delivery_date,item,unit,ordered_qty,challan_qty\nImport Co,I-1,2026-12-02,Sand,bag,5,5\n") });
   await page.waitForSelector("text=Imported 1 delivery");
 
+  // ---- opt-in "confirm every count": a clean line is read back once before it is saved ----
+  await page.click(".top .link:has-text('Back')");                       // import -> home
+  await page.click(".top .link:has-text('Settings')");
+  await page.check("#confirmall");
+  await page.click(".top .link:has-text('Back')");                       // settings -> home
+  await page.click('.delivery:has-text("R-77")');
+  await page.waitForSelector(".ledger .line");
+  await say("cement bees bori");                                          // 20 = challan 20: normally silent
+  await sheet().waitFor(); await settle();
+  assert.match(await sheetText(), /Is that right\?/, "read back before saving");
+  assert.strictEqual((await page.locator(".bignum .n").textContent()).trim(), "20");
+  await audit("confirm-every-count sheet");
+  await page.click('.sheet .opt:has-text("Yes, 20")');
+  await sheet().waitFor({ state: "detached" });
+  assert.ok(await page.locator(".ledger li", { hasText: "Cement" }).locator(".mark.asked").count(), "recorded as asked");
+
   // ---- Hindi ----
-  await page.click(".top .link:has-text('Back')");
+  await page.click(".top .link:has-text('Back')");                       // receive -> home
   await page.click(".top .link:has-text('Settings')");
   await page.waitForSelector('.alias:has-text("plate")');
+  await audit("settings");
   await page.click('.alias:has-text("plate") button');
   await page.waitForSelector('.alias:has-text("plate")', { state: "detached" });
   await page.click('button:has-text("हिन्दी")');

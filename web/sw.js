@@ -2,8 +2,10 @@
    - The shell (page, styles, scripts) is network-first, so a deploy shows up at
      once, and falls back to the cached copy when offline.
    - /api is never cached: a stale receipt is worse than an error message. */
-const CACHE = "maalcheck-shell-v2";
-const SHELL = ["/", "/style.css", "/lib.js", "/speech.js", "/app.js", "/manifest.webmanifest", "/icon.svg"];
+const CACHE = "maalcheck-shell-v3";
+const SHELL = ["/", "/style.css", "/lib.js", "/speech.js", "/scene.js", "/app.js", "/manifest.webmanifest", "/icon.svg",
+  "/img/skyline.svg", "/img/containers.svg", "/img/crates.svg", "/img/truck.svg", "/img/grain.svg",
+  "/img/crate-marigold.svg", "/img/crate-peacock.svg", "/img/crate-vermilion.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

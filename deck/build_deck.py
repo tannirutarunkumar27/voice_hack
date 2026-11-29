@@ -16,6 +16,27 @@ from reportlab.lib.colors import HexColor
 from reportlab.pdfgen import canvas
 
 OUT = Path(__file__).resolve().parent / "MaalCheck_pitch.pdf"
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def facts() -> dict:
+    """Numbers printed on the deck come from running the project, never from memory."""
+    import importlib.util, json, os, re, subprocess, sys, tempfile
+    run = subprocess.run([sys.executable, "-m", "pytest", "-q"], cwd=ROOT, capture_output=True, text=True)
+    m = re.search(r"(\d+) passed", run.stdout)
+    if run.returncode != 0 or not m:
+        raise SystemExit("Tests are not all passing, so the deck will not print a test count:\n" + run.stdout[-600:])
+    os.environ["MAALCHECK_DB"] = os.path.join(tempfile.mkdtemp(), "deck.db")
+    spec = importlib.util.spec_from_file_location("measure_for_deck", ROOT / "scripts" / "measure.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    data = json.loads((ROOT / "seed" / "utterances.json").read_text(encoding="utf-8"))
+    out = mod.run(data, None)
+    return {"tests": int(m.group(1)), "lines": out["lines"], "silent": out["silent_errors"],
+            "bound": f"{out['silent_error_rate_upper_95'] * 100:.1f}%"}
+
+
+FACTS = facts()
 
 W, H = 960, 540  # 16:9 points
 BG = HexColor("#0f1115")
@@ -65,7 +86,7 @@ def _title_slide(c: canvas.Canvas) -> None:
         y -= 24
     c.setFillColor(OK)
     c.setFont("Helvetica-Bold", 13)
-    c.drawString(MX, 70, "No API keys · browser speech · FastAPI + SQLite · 167 tests passing")
+    c.drawString(MX, 70, f"No API keys · browser speech · FastAPI + SQLite · {FACTS['tests']} tests passing")
     _footer(c, 1)
 
 
@@ -159,7 +180,7 @@ def build() -> None:
         [
             ("muted", "Voice receiving already exists: Honeywell/Lucas in warehouses, ArgusAI in a hackathon. We say so."),
             ("ok", "Our edge: count blind, compare to the challan, ask only when unsure or expensive, and never let a draft push the payment date later."),
-            ("ok", "Measured on 43 typed, synthetic lines: 0 wrong values saved without a question (95% upper bound 8.2%). Real speech is not measured yet."),
+            ("ok", f"Measured on {FACTS['lines']} typed, synthetic lines: {FACTS['silent']} wrong values saved without a question (95% upper bound {FACTS['bound']}). Real speech is not measured yet."),
             ("fg", "The MSMED due date shows only for eligible MSME suppliers, and a one-tap objection never buys the buyer time."),
         ],
         note="Savings are presented as break-even + measured time vs typing, not an unproven rupee headline.")
@@ -188,7 +209,7 @@ def build() -> None:
     _slide(c, 8, "The ask", "Speak what arrived",
         [
             ("ok", "A storekeeper without a warehouse system speaks what arrived; the app questions only what's doubtful and leaves a record both sides can check."),
-            ("fg", "Built solo in three days. Keyless. 167 tests. Live demo and measurement ready."),
+            ("fg", f"Built during the hackathon with an AI coding assistant (Claude Code), directed by its owner. Keyless. {FACTS['tests']} tests."),
             ("accent", "github.com/tannirutarunkumar27/voice_hack"),
         ],
         note="Thank you.")

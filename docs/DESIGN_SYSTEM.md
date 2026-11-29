@@ -28,17 +28,23 @@ Score: from roughly 55 to 90 of 100. What still holds it below 100 is listed und
 
 | Group | Tokens |
 |---|---|
-| Surfaces | `--dock` page, `--slip` white paper, `--yellow` doubt, `--pink` problem |
-| Ink | `--ink`, `--muted`, `--blue` (entered by a person), `--violet` (final), `--danger` (error text), `--warn-ink` ("asked" text), `--on-accent` (text on blue, red, violet fills) |
-| Structure | `--yellow-edge`, `--pink-edge` (fills and borders, never text), `--rule` (decorative dividers only), `--field-edge` (input borders), `--focus`, `--hover`, `--shadow`, `--shadow-up` |
-| Space | `--s1` 4, `--s2` 8, `--s3` 12, `--s4` 16, `--s5` 24 |
+| Scene | `--sky-top`, `--sky-mid`, `--sky-low` (the gradient), `--far`, `--mid`, `--ground`, `--sun`, `--near-filter`; text tokens `--scene-ink`, `--scene-muted`, `--scene-link` |
+| Bar and boards | `--bar`, `--on-bar`, `--bar-link`, `--board`, `--on-board`, `--board-accent`, `--board-edge`, `--focus-on-dark` |
+| Paper | `--slip`, `--slip-edge` (its thickness), `--yellow`, `--pink` |
+| Ink | `--ink`, `--muted`, `--blue`, `--violet`, `--danger` (error text), `--warn-ink`, `--on-accent`, `--digit-edge` |
+| Actions | `--action`, `--on-action`, `--action-edge`, `--action-text` (peacock); `--hero`, `--on-hero`, `--hero-edge` (marigold, the speak key and keys on boards); `--live` (listening) |
+| Plate | `--plate`, `--on-plate` |
+| Structure | `--yellow-edge`, `--pink-edge` (fills and borders, never text), `--rule` (decoration), `--field-edge`, `--focus`, `--hover`, shadows `--shadow`, `--shadow-up`, `--key-drop` |
+| Space | `--s1` 4 to `--s5` 24 |
 | Radius | `--r-slip` 2, `--r-tag` 3, `--r-ctl` 8, `--r-hero` 12 |
-| Type | `--t-xs` .85, `--t-sm` .95, `--t-md` 1.1, `--t-lg` 1.3, `--t-xl` clamp 1.8 to 2.1, `--t-xxl` 3 (rem); `--t-base` 17px; weights `--w-med` 500, `--w-bold` 800 |
+| Type | `--t-xs` to `--t-xxl`, `--t-brand` (the wordmark), `--t-base`; weights `--w-med`, `--w-bold` |
 | Touch | `--tap` 48, `--tap-lg` 56, `--tap-xl` 64 |
-| Layers | `--z-dock` 20, `--z-sheet` 30, `--z-toast` 40, `--z-skip` 50 |
-| Motion | `--dur-rise` .24s, `--dur-stamp` .38s, `--dur-flash` .9s |
+| Depth | `--lift` (how tall a key stands), `--persp` |
+| Layers and motion | `--z-dock`, `--z-sheet`, `--z-toast`, `--z-skip`; `--dur-rise`, `--dur-stamp`, `--dur-flash`, `--dur-drop`, `--dur-press` |
 
-Rule: **a text colour must come from an ink token and sit on a surface it was checked against.** `--rule` and `--pink-edge` are for lines and fills; using them for text is what caused two of the failures.
+Scoped variables set per surface: `.board` and `.dock` re-point `--btn-bg`, `--btn-fg`, `--btn-edge` (marigold keys) and `--link`; `.top`, `.board` and `.dock` re-point `--focus`. A component reads `var(--link, var(--blue))` so it never fights the surface it sits on. (Declaring `--link` on the component itself once made a link 1.3:1 on a board; the rendered audit now catches that.)
+
+Rule: **a text colour must come from an ink token and sit on a surface it was checked against.**
 
 ## Components
 
@@ -82,6 +88,24 @@ The one bold element: an inline SVG with a displacement filter for a rubber-stam
 ### Delivery row, mark, problem strip
 `.delivery` (a button row with status), `.mark.clean|.asked` (bordered tag, text not colour), `.problem-strip` (pink) and `.problem-strip.info` (yellow, for a part shipment, which is information and not a fault).
 
+### Scene
+`.scene` is a fixed backdrop of three layers (`.far`, `.mid`, `.near`) plus `.sun`, `aria-hidden`. The far and mid layers are single-colour SVG silhouettes used as CSS masks, so one file serves both themes; the near layer is full-colour crates. `scene.js` sets `--sy` (scroll) and `--px` (pointer) and each layer moves a different amount. Under reduced motion nothing moves; under data saver the mid and near layers are not drawn.
+
+### Board and bar
+Deep peacock signs with a marigold edge. All text that is not on paper sits on one. A board switches the buttons inside it to marigold and the links to `--bar-link`.
+
+### 3D key
+`.btn`, `.opt`, `.keypad button`, `.speak` stand `--lift` tall on an edge colour (`--edge`) and sink on `:active`. Peacock is the usual key, marigold the speak key and any key on a board, vermilion with a cream rim while listening.
+
+### Plate
+The challan number on a yellow commercial number plate (`.plate`).
+
+### Hero
+The painted sign with the extruded wordmark, the truck and three crates that drop in once per visit.
+
+### Tilt
+`.tilt` slips tilt at most 3 degrees toward a mouse. Never applied to forms with inputs. Off on touch devices and under reduced motion.
+
 ## Patterns
 
 - **Question chain.** A question's draft is echoed back with the answer; the server asks the next thing or saves. The same kind is never asked twice.
@@ -92,7 +116,11 @@ The one bold element: an inline SVG with a displacement filter for a rubber-stam
 
 ## Enforced by tests
 
-Contrast for 28 pairs in light and dark; no hex colour, font-size literal or z-index literal outside the tokens; every `var(--x)` defined; dark theme overrides only known tokens; no inline `style`, `<style>` or inline `<script>` anywhere in `web/`.
+Rendered contrast on every screen in both themes (`scripts/ui_smoke.js`, in a real browser); the art budget (each file under 12 KB, 30 KB total), that every image the CSS uses exists, is cached offline and contains no scripts or network references; that motion respects the person (`prefers-reduced-motion`, data saver).
+
+Token level:
+
+Contrast for 49 pairs in light and dark; no hex colour, font-size literal or z-index literal outside the tokens; every `var(--x)` defined; dark theme overrides only known tokens; no inline `style`, `<style>` or inline `<script>` anywhere in `web/`.
 
 ## Not done
 

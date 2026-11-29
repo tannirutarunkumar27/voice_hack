@@ -18,6 +18,7 @@ Question kinds (in the order they are checked):
   confirm_count     - counted != challan_qty (shortage / excess)
   confirm_part_ship - challan < ordered (part shipment, or a short supply?)
   confirm_value     - line value above the high-value threshold
+  confirm_all       - only when the person turned on "confirm every count"
 
 Questions chain: each answer is passed back in `answered`, so a human who
 resolves "among or extra?" is still asked about a count mismatch they have not
@@ -39,7 +40,7 @@ from app.parse.utterance import Utterance, canonical_unit
 HIGH_VALUE_THRESHOLD = 50000.0
 
 # Answers that depend on the counted number; they are void if the count changes.
-COUNT_DEPENDENT = {"confirm_count", "confirm_value"}
+COUNT_DEPENDENT = {"confirm_count", "confirm_value", "confirm_all"}
 
 
 @dataclass
@@ -98,6 +99,7 @@ def decide(
     mr: MatchResult,
     high_value_threshold: float = HIGH_VALUE_THRESHOLD,
     answered: Iterable[str] = (),
+    confirm_all: bool = False,
 ) -> Decision:
     """Decide for a freshly spoken line."""
     answered = set(answered)
@@ -157,7 +159,7 @@ def decide(
         damage_unknown=u.damage_count_missing,
         spoken_unit=u.unit,
         answered=answered, raw=u.raw,
-        high_value_threshold=high_value_threshold,
+        high_value_threshold=high_value_threshold, confirm_all=confirm_all,
     )
 
 
@@ -174,13 +176,14 @@ def decide_line(
     raw: str = "",
     part_ship: Optional[bool] = None,
     high_value_threshold: float = HIGH_VALUE_THRESHOLD,
+    confirm_all: bool = False,
 ) -> Decision:
     """Run the quantity checks for an already-identified line."""
     answered = set(answered)
     label = line.label or line.item
     ctx = {"damage_ambiguous": damage_ambiguous, "damage_phrase": damage_phrase,
            "damage_unknown": damage_unknown, "part_ship": part_ship,
-           "spoken_unit": spoken_unit, "raw": raw}
+           "spoken_unit": spoken_unit, "raw": raw, "confirm_all": confirm_all}
 
     # --- quantity must be readable ---
     if counted is None:
@@ -265,6 +268,17 @@ def decide_line(
             prompt=(f"{label}: {counted} {line.unit} "
                     f"(₹{int(counted * line.unit_price):,}). Confirm this "
                     f"high-value line?"),
+            options=[f"Yes, {counted}", "Count again"],
+            line_id=line.line_id,
+            draft=_draft(line, counted, damaged, answered, ctx),
+        ))
+
+    # --- opt-in: read every count back before it is saved (slower, safer) ---
+    if confirm_all and "confirm_all" not in answered:
+        extra = f", {damaged} damaged" if damaged else ""
+        return Decision(question=Question(
+            kind="confirm_all",
+            prompt=f"{label}: {counted} {line.unit}{extra}. Is that right?",
             options=[f"Yes, {counted}", "Count again"],
             line_id=line.line_id,
             draft=_draft(line, counted, damaged, answered, ctx),

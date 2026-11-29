@@ -2,77 +2,65 @@
 
 ## Who and where
 
-A storekeeper on a loading dock: one hand free, phone in bright sun, noise, Hindi first and English second, a low-end Android phone on patchy data. The screen must be readable at arm's length and every control reachable with a thumb.
+A storekeeper on a loading dock: one hand free, phone in bright sun, noise, Hindi first and English second, a low-end Android phone on patchy data. Readable at arm's length, every control under a thumb.
 
-## The idea: the receipt is a challan slip
+## The idea: the dock, in the colours of Indian goods transport
 
-Indian trade runs on carbon-copy challan books: white top copy, yellow and pink duplicates, ballpoint in blue, and a violet "received" rubber stamp. The interface borrows that vocabulary because it already carries the meaning the product needs.
+Trucks in India are painted: marigold, vermilion, peacock blue, a name on the cab, "HORN OK PLEASE" on the tail. Commercial vehicles carry yellow number plates. Goods move on carbon-copy challan books. The interface takes all three because they are the subject's own vocabulary, and each already carries a meaning the product needs.
 
-| Paper | Meaning in the app |
+**The scene is atmosphere; the paper is the meaning.**
+
+| Layer | What it is |
 |---|---|
-| White slip | A line that was counted and needed no question |
-| Yellow slip | Something is doubtful: a question is open |
-| Pink slip | A discrepancy: shortage, excess, damage; also the objection draft |
-| Blue ink | Anything the person entered or confirmed |
-| Violet stamp | The receipt is final, with its check code |
+| Scene | A sunrise dock by day, a night dock after dark. Three parallax layers painted from committed SVG: far skyline of cranes and sheds, mid container stacks, near isometric crates. Nothing is read on it. |
+| Bar and boards | Deep peacock signs with a marigold edge. Every piece of text that is not on paper sits here. |
+| Paper | White slip counted clean; yellow doubt; pink problem; blue ink entered by a person; violet stamp final. |
+| Plate | The challan number on a yellow commercial plate. |
 
-Colour never carries meaning alone: every state also has a word.
+## Where the 3D comes from
 
-## Tokens
-
-| Token | Light | Dark |
-|---|---|---|
-| Dock (page ground) | `#E4E7EB` | `#15181D` |
-| Slip white | `#FFFFFF` | `#232830` |
-| Carbon yellow | `#FFEFA3` | `#4A4118` |
-| Carbon pink | `#FFD6DB` | `#4A222A` |
-| Ink black | `#14161A` | `#ECEFF3` |
-| Muted ink | `#4F5762` | `#A5ADB8` |
-| Ballpoint blue | `#1B3FA6` | `#8FA8FF` |
-| Stamp violet | `#6A2C91` | `#C79BFF` |
-
-Type: the device's own sans (Roboto or Noto Sans Devanagari on Android), so Hindi always renders and nothing is downloaded. Personality comes from scale and numerals: counts are set large in tabular figures, labels are sentence case, weights 500 and 800 only.
+Not from effects: from the subject. The crates are isometric; the scene has depth that moves a little with scroll and pointer; keys stand on a visible edge and sink when pressed; slips have a thick edge and tilt a few degrees toward a mouse; counted numbers are extruded; the question sheet tips up from the bottom; the stamp lands from above. On a phone, only scroll parallax and the key and sheet motion run.
 
 ## Layout
 
 ```
-Home                    Receive                         Result
-+------------------+    +--------------------------+    +------------------+
-| Deliveries       |    | CH-0481  Shakti Cement   |    | slip, scalloped  |
-|------------------|    | tally |||| |||            |    |  [RECEIVED stamp]|
-| CH-0481  Receive>|    |--------------------------|    |  lines           |
-| CH-0512  Done    |    | Cement          ?        |    |  pink: problems  |
-|                  |    | Steel rod       40  clean|    |  due date block  |
-| [New] [Import]   |    | Paint           ?        |    |  objection slip  |
-+------------------+    |--------------------------|    |  Share  CSV  Print|
-                        | heard: "cement 98 bag"   |    +------------------+
-                        | [ yellow question sheet ]|
-                        | ( hold to speak )  type  |
-                        +--------------------------+
+Home                         Receive                       Result
++-------------------+        +---------------------+       +-------------------+
+| bar: crate Deliv. |        | bar: Back  CH-0481  |       | bar: Back Receipt |
+| [board: MaalCheck ]        | slip: ledger        |       | slip: GRN, stamp  |
+| [ truck    crates ]        |   Cement      --    |       |   table, problems |
+| slip: plates list |        | heard: "..."        |       |   due date        |
+| [board: buttons ] |        | [board: Type inst.] |       | [board: share/csv]|
+| ~~ crates parallax|        | dock: (SPEAK) Finish|       |                   |
++-------------------+        +---------------------+       +-------------------+
 ```
 
-Left-aligned throughout. The ledger rows are ruled lines, not cards. The speak button sits at the bottom, in thumb reach.
+Left-aligned. The speak key sits at the bottom in thumb reach.
 
 ## Behaviour decisions
 
-- **Blind count.** The challan quantity is hidden until a line is counted, so the number heard is a real count and not a nod to a visible target. A setting turns it off.
-- **Questions are a sheet that rises from the bottom,** yellow, with answers as large buttons. The keypad is the main repair path.
-- **Tap or hold to speak.** Hold works for quick lines; a tap starts and silence ends it, for when both hands are full.
-- **Retry is safe.** Every write carries a client id; a lost response is retried and the server never saves twice.
-- **Hindi and English** for all interface text and questions, chosen from the phone's language and switchable.
+- **Blind count:** the challan quantity is hidden until a line is counted.
+- **Questions are a sheet** with large answers and a keypad. The heard number appears large with its Hindi word.
+- **Tap or hold to speak.** Never always-on.
+- **Retry is safe:** every write carries an id.
+- **Hindi and English**, chosen from the phone and switchable.
 
 ## Where the boldness goes
 
-One place: the violet RECEIVED stamp that lands once when a receipt is finalised, with the record check code in it. Everything else is quiet and flat.
+Two places, because the brief asked for a 3D, image-rich site: the painted dock scene with the truck and crates on the home screen, and the one stamp that lands when a receipt is sealed. Reading surfaces stay plain.
 
 ## Review against generic defaults
 
-First direction considered: hazard-yellow and black dock signage. **Rejected** because it is the near-black plus single bright accent look that appears whatever the subject. The carbon-copy system replaced it because each colour maps to a state the product needs.
+First considered and **rejected**:
 
-Checked and avoided: cream background with a serif and a clay accent (the ground is cool grey); identical rounded cards with the same shadow (rows are ruled lines, slips have squared edges and a scalloped tear edge); small all-caps labels above headings; dot-joined metadata strings; monospace labels (used only for the check code, which is a code); arrows appended to buttons.
+- Glass panels, gradient blobs and floating spheres, the stock look of a "3D website": it could be any product.
+- Hazard yellow on black dock signage: the near-black plus one bright accent default.
+- A cream background with a serif and a clay accent.
 
-Motion: the stamp lands once, and the question sheet slides up when a question appears. Nothing else moves on its own. All motion stops under `prefers-reduced-motion`.
+Checked and avoided: identical rounded cards with one shadow (slips are square-edged with a thick edge, keys are chunky, plates are plates), all-caps eyebrow labels, dot-joined metadata, monospace labels (only the check code), arrows on buttons.
+
+Motion: the crates drop in once on the home screen; the sheet tips up and the stamp lands in answer to an action; keys sink when pressed. Parallax and tilt follow the person. Under reduced motion all of it is off.
 
 ## Quality floor
 
-48 px minimum touch targets, visible keyboard focus, `aria-live` for the transcript and questions, works from 320 px wide, dark mode follows the phone. Contrast was first only claimed; when measured it failed in 8 places (see `DESIGN_SYSTEM.md`). It is now fixed and enforced by `tests/test_design_tokens.py` (4.5:1 for text, 3:1 for input borders and focus rings, both themes).
+48 px minimum touch targets, visible focus (marigold on dark surfaces), `aria-live` for the transcript and questions, works from 320 px wide, dark mode follows the phone. Contrast is measured, not claimed: `tests/test_design_tokens.py` checks the tokens, and `scripts/ui_smoke.js` checks **rendered** text on every screen in both themes (it caught a link that was 1.3:1 on a board, which no token test could see). Art is capped at 12 KB per file and cached for offline use.

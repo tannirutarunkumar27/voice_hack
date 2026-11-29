@@ -12,7 +12,19 @@ Theme: **Livelihoods and small business**. No API keys, no accounts, starts with
 - **Not proven to save money.** The savings are unmeasured. Nobody has yet timed it against typing on real receipts.
 - **Not tested on real speech yet.** Every accuracy number below comes from typed, synthetic transcripts. See [Measurement](#measurement).
 
+## How this was built
+
+Written with **Claude Code**, an AI coding assistant, which wrote most of the code, tests and documents under the project owner's direction, during the hackathon. The decisions (what to build, what to claim, what to cut) were reviewed by the owner. Where the hackathon asks for proof of tooling, see `docs/SUBMISSION_CHECKLIST.md`.
+
+Research that shaped the design is in `reports/`: what Indian receiving docks need, how to recognise Hindi numbers without keys, how voice apps confirm and repair, and what the hackathon requires (with what could not be verified).
+
 ## Run it
+
+```bash
+docker compose up --build        # http://localhost:8000 · no keys, no .env file, seeded demo data
+```
+
+Or, without compose:
 
 ```bash
 docker build -t maalcheck . && docker run -p 8000:8000 maalcheck
@@ -41,7 +53,7 @@ Voice needs a secure page: `https://`, or `http://localhost`. Over plain `http:/
 - Finishing with items never counted asks, then records them as **not delivered** (a shortage) rather than leaving them out.
 - Works on a bad connection: lines spoken offline wait on the phone and send later. Every line carries an id, so a retry can never save it twice.
 - When a question is about a number, the heard number is shown large with its Hindi word (*98, अट्ठानवे*), so it can be checked by eye and ear.
-- Hindi and English interface, light and dark.
+- Hindi and English interface. A sunrise dock by day and a night dock after dark, painted in Indian truck-art colours (marigold, vermilion, peacock): the challan number sits on a yellow commercial number plate, keys stand on a visible edge and sink when pressed, and slips lift and tilt. All of it stops for people who ask for reduced motion, and the heavy layers drop out under data saver.
 
 **What it asks** (`app/decide.py`)
 
@@ -88,9 +100,9 @@ python scripts/measure.py --test C,D      # only held-out speakers
 python scripts/measure.py --file mine.json
 ```
 
-On the bundled 43 labelled lines: **0 silent errors** (a wrong item, count or damage value saved without a question), **0 missed questions**, 28 lines questioned, 15 saved clean. The 95% upper bound on the silent-error rate is **8.2%**: zero errors in 43 tries only bounds the true rate, it does not prove zero.
+On the bundled 55 labelled lines: **0 silent errors** (a wrong item, count or damage value saved without a question), **0 missed questions**, 35 lines questioned, 20 saved clean. The 95% upper bound on the silent-error rate is **6.5%**: zero errors in 55 tries only bounds the true rate, it does not prove zero. A test (`tests/test_measure_gate.py`) fails the build on any silent error, and checks that this paragraph matches the harness.
 
-**Those 43 lines are typed and synthetic, and deliberately full of traps.** The 35% "saved clean" is a property of that test set, not of real receipts. A claim about speech needs real recordings from several speakers, some in noise, run through the same script.
+**Those 55 lines are typed and synthetic, and deliberately full of traps.** 12 of them simulate a noisy dock (numbers misheard as their lookalikes, split words, spelling variants, stray words). The share saved clean is a property of that test set, not of real receipts. A claim about speech needs real recordings from several speakers, some in noise, run through the same script.
 
 **Collecting real data is built in.** Every spoken line is logged with the engine's alternatives and the speech language (`hi-IN` or `en-IN`). After a session on a phone:
 
@@ -105,7 +117,7 @@ The truth for each line is what a person finally confirmed; a line saved clean a
 
 ```bash
 pip install -r requirements-dev.txt
-pytest                                   # 247 tests: parser (all 100,000 numbers round-trip), asks, API, audit, auth, imports, design tokens and contrast
+pytest                                   # the full suite: parser (all 100,000 numbers round-trip), asks, API, audit, auth, imports, design tokens, contrast and art budgets
 ```
 
 Browser test (drives the real app in Chromium, including offline and Hindi; needs Playwright for node):
@@ -134,7 +146,7 @@ A headless browser has no microphone, so the test types lines. Voice itself has 
 ```
 app/       FastAPI: parse/ (numbers, utterance, aliases), match, decide, service, db, audit, auth, legal, exports
 web/       the interface: plain HTML, CSS and JavaScript, no build step, no network fonts
-seed/      demo deliveries and 43 labelled test lines
+seed/      demo deliveries and 55 labelled test lines
 scripts/   measure.py (accuracy), ui_smoke.js (browser test)
 tests/     pytest
 deck/      pitch deck (python deck/build_deck.py)

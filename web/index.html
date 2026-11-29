@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#1b3fa6" />
+  <meta name="theme-color" content="#0b3c49" />
   <title>MaalCheck</title>
   <meta name="description" content="Speak what arrived at the receiving dock. MaalCheck asks only what is doubtful and keeps a record both sides can check." />
   <link rel="manifest" href="/manifest.webmanifest" />
@@ -11,6 +11,12 @@
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
+  <div class="scene" aria-hidden="true">
+    <div class="sun"></div>
+    <div class="layer far"></div>
+    <div class="layer mid"></div>
+    <div class="layer near"></div>
+  </div>
   <a class="skip" href="#app">Skip to content</a>
   <div id="banner" role="status" aria-live="polite"></div>
   <header class="top" id="top"></header>
@@ -19,6 +25,7 @@
   <div id="toast" role="status" aria-live="polite"></div>
 
   <script src="/lib.js"></script>
+  <script src="/scene.js"></script>
   <script src="/speech.js"></script>
   <script src="/app.js"></script>
 </body>
