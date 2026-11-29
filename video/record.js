@@ -10,16 +10,16 @@ const D = JSON.parse(fs.readFileSync(process.env.DURS, "utf8"));
 const TXT = Object.fromEntries(JSON.parse(fs.readFileSync(__dirname + "/narration.json", "utf8")).map((c) => [c.id, c.text]));
 
 const CSS = `
-#vo-cap{position:fixed;left:14px;top:80px;width:296px;z-index:99999;background:rgba(12,30,44,.94);color:#fff;font:600 16.5px/1.42 Inter,system-ui,sans-serif;padding:14px 16px;border-radius:12px;border-left:6px solid #f2b705;box-shadow:0 8px 24px rgba(0,0,0,.35)}
-#vo-badge{position:fixed;right:14px;top:80px;width:262px;z-index:99999;background:#fff3d4;color:#3b2300;font:700 15px/1.4 Inter,system-ui,sans-serif;padding:12px 14px;border-radius:12px;border:3px solid #c62828;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+#vo-cap{position:fixed;left:36px;top:110px;width:400px;z-index:99999;background:rgba(12,30,44,.94);color:#fff;font:600 21px/1.45 Inter,system-ui,sans-serif;padding:14px 16px;border-radius:12px;border-left:6px solid #f2b705;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+#vo-badge{position:fixed;right:36px;top:110px;width:360px;z-index:99999;background:#fff3d4;color:#3b2300;font:700 19px/1.4 Inter,system-ui,sans-serif;padding:12px 14px;border-radius:12px;border:3px solid #c62828;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 #vo-dot{position:fixed;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:rgba(230,57,70,.55);border:3px solid #fff;z-index:100000;pointer-events:none;transition:transform .12s}
 #vo-dot.down{transform:scale(1.7)}
-#vo-end{position:fixed;inset:0;z-index:100001;background:#0c1e2c;color:#fff;font:600 28px/1.5 Inter,system-ui,sans-serif;display:flex;flex-direction:column;justify-content:center;padding:0 120px}
-#vo-end b{color:#f2b705} #vo-end small{font-size:20px;font-weight:500;color:#cfe3f3;display:block;margin-top:18px}`;
+#vo-end{position:fixed;inset:0;z-index:100001;background:#0c1e2c;color:#fff;font:600 36px/1.5 Inter,system-ui,sans-serif;display:flex;flex-direction:column;justify-content:center;padding:0 160px}
+#vo-end b{color:#f2b705} #vo-end small{font-size:25px;font-weight:500;color:#cfe3f3;display:block;margin-top:18px}`;
 
 (async () => {
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, recordVideo: { dir: OUT, size: { width: 1280, height: 720 } }, bypassCSP: true, colorScheme: "light" });
+  const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 }, recordVideo: { dir: OUT, size: { width: 1600, height: 900 } }, bypassCSP: true, colorScheme: "light" });
   const page = await ctx.newPage();
   const t0 = Date.now();
   const now = () => (Date.now() - t0) / 1000;
@@ -43,7 +43,7 @@ const CSS = `
   let badge = "";
   const setBadge = async (t) => { badge = t || ""; await page.evaluate((t) => { const b = document.getElementById("vo-badge"); if (!b) return; b.style.display = t ? "block" : "none"; b.textContent = t; }, badge); };
   const go = async (url) => { await page.goto(url); await overlay(); if (badge) await setBadge(badge); };
-  const mouse = { x: 640, y: 360 };
+  const mouse = { x: 800, y: 450 };
   const tap = async (loc) => {
     await loc.scrollIntoViewIfNeeded();
     const b = await loc.boundingBox();
@@ -76,11 +76,11 @@ const CSS = `
   await page.waitForSelector(".delivery");
   await wait(0.6);
 
-  await N("h1", async () => { await page.mouse.move(640, 300, { steps: 20 }); });
-  await N("h2", async () => { await page.mouse.move(640, 420, { steps: 20 }); });
+  await N("h1", async () => { await page.mouse.move(800, 380, { steps: 20 }); });
+  await N("h2", async () => { await page.mouse.move(800, 520, { steps: 20 }); });
 
   await N("o1", async () => { await wait(2.5); await tap(page.locator('.delivery:has-text("0533")')); await page.waitForSelector(".ledger .line"); });
-  await N("o2", async (s) => { await page.mouse.move(640, 330, { steps: 25 }); });
+  await N("o2", async (s) => { await page.mouse.move(800, 420, { steps: 25 }); });
 
   await N("c0", async () => { await setBadge("Typed sample lines. This computer has no microphone. On a phone in Chrome these come from the voice."); await wait(5.5); await tap(page.locator("details.type summary")); });
   await N("c1", async () => { await say("atta bees bori"); await page.locator(".ledger li", { hasText: "Atta" }).locator(".mark.clean").waitFor(); });
@@ -118,7 +118,7 @@ const CSS = `
   await go(BASE + "/");
   await page.waitForSelector(".delivery");
   await N("w1", async () => { await tap(page.locator('.delivery:has-text("0512")')); await page.waitForSelector(".ledger .line"); });
-  await N("x1", async () => { await page.mouse.move(640, 360, { steps: 20 }); });
+  await N("x1", async () => { await page.mouse.move(800, 450, { steps: 20 }); });
   await page.evaluate(() => {
     const e = document.createElement("div"); e.id = "vo-end";
     e.innerHTML = "<div><b>MaalCheck</b> · voice receiving check</div><small>Measured on 74 typed, synthetic lines: 0 saved wrong without a question (95% upper bound 4.9%).<br>Not tested on real speech yet. Savings not measured.</small><small>github.com/tannirutarunkumar27/voice_hack</small>";
