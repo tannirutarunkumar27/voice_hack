@@ -58,7 +58,7 @@ const CSS = `
   const N = async (id, actions) => {
     const start = now(); timeline.push({ id, start });
     await page.evaluate((t) => { document.getElementById("vo-cap").textContent = t; }, TXT[id]);
-    if (actions) await actions(start);
+    try { if (actions) await actions(start); } catch (e) { await page.screenshot({ path: OUT + "/fail_" + id + ".png" }).catch(() => {}); throw e; }
     const rest = start + D[id] + 0.45 - now();
     if (rest > 0) await wait(rest);
   };
@@ -89,7 +89,7 @@ const CSS = `
   await N("d1", async () => { await say("tel das carton do phate hue"); await sheet.waitFor(); });
   await N("d2", async (s) => { await waitUntil(s, "d2", 0.86); await tap(page.locator('.sheet .opt:has-text("Among")')); await sheet.waitFor({ state: "detached" }); });
 
-  await N("s1", async (s) => { await say("biscuit das carton"); await sheet.waitFor(); await waitUntil(s, "s1", 0.88); await tap(page.locator('.sheet .opt:has-text("short")').first()); await sheet.waitFor({ state: "detached" }); });
+  await N("s1", async (s) => { await say("biscuit das carton"); await sheet.waitFor(); await waitUntil(s, "s1", 0.88); await tap(page.locator('.sheet .opt:has-text("Supplier is short")')); await sheet.waitFor({ state: "detached" }); });
 
   await N("f1", async () => {
     await wait(1.0);
