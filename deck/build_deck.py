@@ -1,27 +1,46 @@
 """
-Generate the MaalCheck pitch deck as a PDF (submission deliverable).
+Generate the MaalCheck pitch deck as a PDF (a submission deliverable).
 
-Covers the brief's required sections — problem, users, what it depends on,
-launch plan — plus how-it-works, honest positioning and the ask.
+Six pages in the hackathon's template: graph paper, poster lettering, a big
+"PAGE n/6". The four required sections are all here: the problem and its user
+(1), evidence (2), cost (3), the solution (4, 5), what it depends on and the
+launch plan (6).
 
-Run:  python deck/build_deck.py
-Out:  deck/MaalCheck_pitch.pdf
+Numbers come from running the project (tests, the accuracy harness), never from
+memory. Time and money savings are NOT invented: page 5 prints a measured time
+per line only if deck/real_numbers.json exists, and otherwise says "not timed yet".
+
+    python deck/build_deck.py
+    -> deck/MaalCheck_pitch.pdf
+
+deck/real_numbers.json (optional, after you time voice against typing):
+    {"typing_s_per_line": 14, "voice_s_per_line": 6, "lines": 40, "speakers": 3,
+     "real_silent_errors": 0, "real_lines": 120}
 """
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from reportlab.lib.colors import HexColor
+from reportlab.lib.utils import simpleSplit
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
-OUT = Path(__file__).resolve().parent / "MaalCheck_pitch.pdf"
-ROOT = Path(__file__).resolve().parent.parent
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+OUT = HERE / "MaalCheck_pitch.pdf"
+TOTAL = 6
+
+pdfmetrics.registerFont(TTFont("Inter-Black", str(HERE / "fonts" / "Inter-Black.ttf")))
+pdfmetrics.registerFont(TTFont("Inter-Bold", str(HERE / "fonts" / "Inter-Bold.ttf")))
 
 
 def facts() -> dict:
-    """Numbers printed on the deck come from running the project, never from memory."""
-    import importlib.util, json, os, re, subprocess, sys, tempfile
+    """Numbers printed on the deck come from running the project."""
+    import importlib.util, os, re, subprocess, sys, tempfile
     run = subprocess.run([sys.executable, "-m", "pytest", "-q"], cwd=ROOT, capture_output=True, text=True)
     m = re.search(r"(\d+) passed", run.stdout)
     if run.returncode != 0 or not m:
@@ -32,190 +51,224 @@ def facts() -> dict:
     spec.loader.exec_module(mod)
     data = json.loads((ROOT / "seed" / "utterances.json").read_text(encoding="utf-8"))
     out = mod.run(data, None)
+    real = {}
+    path = HERE / "real_numbers.json"
+    if path.exists():
+        real = json.loads(path.read_text(encoding="utf-8"))
     return {"tests": int(m.group(1)), "lines": out["lines"], "silent": out["silent_errors"],
-            "bound": f"{out['silent_error_rate_upper_95'] * 100:.1f}%"}
+            "bound": f"{out['silent_error_rate_upper_95'] * 100:.1f}%", "clean": out["saved_silently"],
+            "asked": out["questions"], "real": real}
 
 
 FACTS = facts()
 
-W, H = 960, 540  # 16:9 points
-BG = HexColor("#0f1115")
-CARD = HexColor("#171a21")
-FG = HexColor("#e8ebf0")
-MUTED = HexColor("#9aa3b2")
-ACCENT = HexColor("#3b82f6")
-OK = HexColor("#22c55e")
-WARN = HexColor("#f59e0b")
-BAD = HexColor("#ef4444")
-
-MX = 64  # left margin
+W, H = 960, 540                       # 16:9 points
+PAPER = HexColor("#ECECEC")
+GRID = HexColor("#BDBDBD")
+INK = HexColor("#1B1B1B")
+SOFT = HexColor("#5A5A5A")
+HS = 46                               # horizontal scale of the poster lettering, in percent
+RIGHT = W - 56
 
 
-def _bg(c: canvas.Canvas) -> None:
-    c.setFillColor(BG)
+# ---- drawing helpers ---------------------------------------------------------------
+def paper(c: canvas.Canvas) -> None:
+    c.setFillColor(PAPER)
     c.rect(0, 0, W, H, fill=1, stroke=0)
-    c.setFillColor(ACCENT)
-    c.rect(0, 0, 10, H, fill=1, stroke=0)  # accent spine
+    c.setStrokeColor(GRID)
+    c.setLineWidth(0.4)
+    c.setStrokeAlpha(0.55)
+    step = 18
+    for x in range(0, W + 1, step):
+        c.line(x, 0, x, H)
+    for y in range(0, H + 1, step):
+        c.line(0, y, W, y)
+    c.setStrokeAlpha(1)
+    # soft light in the middle, like the template's vignette
+    c.setFillColor(HexColor("#FFFFFF"))
+    for r, a in ((330, 0.10), (260, 0.10), (190, 0.10)):
+        c.setFillAlpha(a)
+        c.ellipse(W / 2 - r * 1.3, H / 2 - r * 0.8, W / 2 + r * 1.3, H / 2 + r * 0.8, fill=1, stroke=0)
+    c.setFillAlpha(1)
 
 
-def _footer(c: canvas.Canvas, n: int) -> None:
-    c.setFillColor(MUTED)
-    c.setFont("Helvetica", 9)
-    c.drawString(MX, 24, "MaalCheck · India Runs on Voice · Livelihoods & small business")
-    c.drawRightString(W - 40, 24, str(n))
+def poster(c, text: str, x: float, y: float, size: float, align: str = "left", hs: float = HS) -> float:
+    """Poster lettering: Inter Black squeezed to hs percent, with a thin stroke so it
+    prints heavy like letterpress. Returns the drawn width."""
+    width = pdfmetrics.stringWidth(text, "Inter-Black", size) * hs / 100
+    x0 = x - width if align == "right" else x
+    t = c.beginText(x0, y)
+    t.setFont("Inter-Black", size)
+    t.setHorizScale(hs)
+    t.setTextRenderMode(2)
+    c.setFillColor(INK)
+    c.setStrokeColor(INK)
+    c.setLineWidth(size * 0.006)
+    t.textOut(text)
+    t.setHorizScale(100)          # these are part of the PDF text state and would leak into body text
+    t.setTextRenderMode(0)
+    c.drawText(t)
+    return width
 
 
-def _title_slide(c: canvas.Canvas) -> None:
-    _bg(c)
-    c.setFillColor(FG)
-    c.setFont("Helvetica-Bold", 56)
-    c.drawString(MX, H - 190, "MaalCheck")
-    c.setFillColor(ACCENT)
-    c.setFont("Helvetica-Bold", 22)
-    c.drawString(MX, H - 230, "Bolkar maal check karein — speak what arrived")
-    c.setFillColor(MUTED)
-    c.setFont("Helvetica", 16)
-    lines = [
-        "A keyless voice check for goods arriving at a kirana store, a small",
-        "distributor or a builder's dock. The shopkeeper says what arrived; the app",
-        "questions only what's doubtful, and leaves a record both sides can check.",
-        "Theme: Livelihoods and small business.",
-    ]
-    y = H - 280
-    for ln in lines:
-        c.drawString(MX, y, ln)
-        y -= 24
-    c.setFillColor(OK)
-    c.setFont("Helvetica-Bold", 13)
-    c.drawString(MX, 70, f"No API keys · browser speech · FastAPI + SQLite · {FACTS['tests']} tests passing")
-    _footer(c, 1)
+def fit_size(text: str, max_w: float, size: float, hs: float = HS) -> float:
+    w = pdfmetrics.stringWidth(text, "Inter-Black", size) * hs / 100
+    return size if w <= max_w else size * max_w / w
 
 
-def _slide(c: canvas.Canvas, n: int, kicker: str, title: str,
-           bullets: list[tuple[str, str]], note: str = "") -> None:
-    """bullets: list of (color_name, text). color_name in fg/ok/warn/bad/muted."""
-    _bg(c)
-    c.setFillColor(ACCENT)
-    c.setFont("Helvetica-Bold", 13)
-    c.drawString(MX, H - 70, kicker.upper())
-    c.setFillColor(FG)
-    c.setFont("Helvetica-Bold", 30)
-    c.drawString(MX, H - 108, title)
-    c.setStrokeColor(CARD)
-    c.setLineWidth(2)
-    c.line(MX, H - 124, W - 48, H - 124)
-
-    cmap = {"fg": FG, "ok": OK, "warn": WARN, "bad": BAD, "muted": MUTED, "accent": ACCENT}
-    y = H - 168
-    for color, text in bullets:
-        c.setFillColor(cmap.get(color, FG))
-        c.setFont("Helvetica-Bold", 15)
-        c.drawString(MX, y, "›")
-        c.setFillColor(FG if color == "fg" else cmap.get(color, FG))
-        c.setFont("Helvetica", 15)
-        # simple wrap
-        for sub in _wrap(text, 92):
-            c.drawString(MX + 22, y, sub)
-            y -= 22
-        y -= 8
-
-    if note:
-        c.setFillColor(MUTED)
-        c.setFont("Helvetica-Oblique", 12)
-        for sub in _wrap(note, 110):
-            c.drawString(MX, 56, sub)
-    _footer(c, n)
+CAP = 0.727                           # Inter cap height as a share of the font size
 
 
-def _wrap(text: str, width: int) -> list[str]:
-    words = text.split()
-    lines, cur = [], ""
-    for w in words:
-        if len(cur) + len(w) + 1 <= width:
-            cur = (cur + " " + w).strip()
-        else:
-            lines.append(cur)
-            cur = w
-    if cur:
-        lines.append(cur)
-    return lines
+def title(c, lines: list[tuple[str, float]], max_w: float = 600) -> None:
+    """Right-aligned title block from the top, like the template. Lines: (text, size)."""
+    y_top = H - 46
+    for text, size in lines:
+        size = fit_size(text, max_w, size)
+        baseline = y_top - size * CAP
+        poster(c, text, RIGHT, baseline, size, "right")
+        y_top = baseline - size * 0.14
+
+
+def page_number(c, n: int) -> None:
+    poster(c, "PAGE", 56, 214, 40)
+    poster(c, f"{n}/{TOTAL}", 50, 40, 225)
+
+
+def bullets(c, items: list[str], top: float, size: float = 17, gap: float = 16, width: float = 600,
+            soft: set[int] | None = None) -> float:
+    """Right-aligned "- text" lines, each item wrapped, like the template's body text."""
+    y = top
+    for i, text in enumerate(items):
+        c.setFillColor(SOFT if soft and i in soft else INK)
+        c.setFont("Inter-Bold", size)
+        for line in simpleSplit("- " + text, "Inter-Bold", size, width):
+            c.drawRightString(RIGHT, y, line)
+            y -= size * 1.32
+        y -= gap
+    return y
+
+
+def footnote(c, text: str, y: float = 26) -> None:
+    c.setFillColor(SOFT)
+    c.setFont("Inter-Bold", 9.5)
+    for k, line in enumerate(simpleSplit(text, "Inter-Bold", 9.5, 700)):
+        c.drawRightString(RIGHT, y - k * 12, line)
+
+
+def browser_icon(c, x: float, y: float, w: float = 190, h: float = 140) -> None:
+    c.setFillColor(HexColor("#262626"))
+    c.roundRect(x, y, w, h, 14, fill=1, stroke=0)
+    for i, col in enumerate(("#E5483D", "#F5C62B", "#3BC14A")):
+        c.setFillColor(HexColor(col))
+        c.circle(x + 18 + i * 17, y + h - 16, 5, fill=1, stroke=0)
+    c.setFillColor(HexColor("#D2D2D2"))
+    c.roundRect(x + 12, y + 12, w * 0.69, h - 44, 6, fill=1, stroke=0)
+    c.roundRect(x + w * 0.77, y + h - 94, w * 0.2, 58, 6, fill=1, stroke=0)
+
+
+# ---- the six pages -------------------------------------------------------------------
+def page1(c):
+    title(c, [("PROBLEM", 230)])
+    page_number(c, 1)
+    bullets(c, [
+        "Stock arrives at a kirana store, a hardware shop or a builder's gate. Someone counts it by hand, writes it on the bill, and types it in later.",
+        "Shortages and damaged goods get missed, or are found after the supplier has gone and a clean objection is no longer possible.",
+        "The user: the shopkeeper or storekeeper at the counter or gate. Busy hands, a phone in the pocket, Hindi or Hinglish before English.",
+    ], top=H - 330)
+
+
+def page2(c):
+    title(c, [("EVIDENCE", 205)])
+    page_number(c, 2)
+    real = FACTS["real"]
+    own = (f"Our test: {FACTS['lines']} typed, synthetic lines, {FACTS['silent']} wrong values saved without a question "
+           f"(95% upper bound {FACTS['bound']}). No shopkeeper interviewed yet.")
+    if real.get("real_lines"):
+        own += f" Real speech: {real.get('real_silent_errors', '?')} in {real['real_lines']} lines."
+    bullets(c, [
+        "About 13 million kirana stores (industry estimates: 12 to 20 million).",
+        "About 9 in 10 Indians do not speak English (Census 2011: 10.6% do, per the hackathon page), so typed English forms leave most people out.",
+        "The trade reports the same receiving pains: short shipments, substitutions, weak proof of damage.",
+        own,
+    ], top=H - 304, size=15, gap=10, soft={3})
+    footnote(c, "Industry figures are estimates from search summaries, not verified here. Sources and limits: reports/ in the repository.")
+
+
+def page3(c):
+    title(c, [("COST OF", 78), ("THE PROBLEM", 205)], max_w=620)
+    page_number(c, 3)
+    bullets(c, [
+        "Money: a shortage or damaged carton that was not recorded at the door is hard to claim later. Some transport and insurance claim windows are only days.",
+        "Time: every count is done twice, at the door and again at the desk.",
+        "Trust: a dispute with the supplier has no record both sides can check.",
+        "We have not measured the size of the first two, so we do not print a rupee figure. The pilot measures them.",
+    ], top=H - 322, size=16, gap=12, soft={3})
+
+
+def page4(c):
+    title(c, [("THE SOLUTION", 230)])
+    page_number(c, 4)
+    bullets(c, [
+        "Say what arrived, in Hindi, Hinglish or English: \"atta bees bori, tel das carton, do phate hue\".",
+        "Matching lines save at once. It asks ONE short question only when something is doubtful: a different count, damaged-among-or-extra, a short challan.",
+        "It ends in a receipt note, a problem list, an unsent objection draft and a check code the supplier can verify.",
+        "No keys and no accounts. It runs in a browser, accepts typed lines too, and the screen follows the shop: kirana, hardware, building.",
+    ], top=H - 322, size=16, gap=12)
+
+
+def page5(c):
+    browser_icon(c, 56, H - 46 - 150)
+    title(c, [("THE SOLUTION", 150)], max_w=600)
+    page_number(c, 5)
+    real = FACTS["real"]
+    typing = f"Typing one line: {real['typing_s_per_line']:.0f} s" if real.get("typing_s_per_line") else "Typing one line: not timed yet"
+    voice = f"Speaking one: {real['voice_s_per_line']:.0f} s" if real.get("voice_s_per_line") else "Speaking one: not timed yet"
+    if real.get("lines") and real.get("speakers"):
+        voice += f" ({real['lines']} lines, {real['speakers']} speakers)"
+    # two columns and a divider, as in the template
+    c.setStrokeColor(INK)
+    c.setLineWidth(1.2)
+    c.line(700, 62, 700, 246)
+    c.setFillColor(INK)
+    c.setFont("Inter-Bold", 28)
+    c.drawCentredString(520, 262, "Before")
+    c.drawCentredString(808, 262, "After")
+    for col_x, col_w, items in (
+        (372, 296, ["Count at the door, write it on the bill", "Type it in later, from memory", "Find the shortage after the supplier has left", typing]),
+        (718, 186, ["Say it once, at the door", "Asked only what is doubtful", "Note and objection draft in the same minute", voice]),
+    ):
+        y = 228
+        c.setFont("Inter-Bold", 13.5)
+        for j, t in enumerate(items):
+            c.setFillColor(SOFT if t.endswith("not timed yet") or "not timed yet" in t else INK)
+            for line in simpleSplit("- " + t, "Inter-Bold", 13.5, col_w):
+                c.drawString(col_x, y, line)
+                y -= 17
+            y -= 7
+    footnote(c, f"We do not quote time or money savings we have not measured. Accuracy: {FACTS['silent']} silent errors in {FACTS['lines']} typed test lines, not real speech.", y=24)
+
+
+def page6(c):
+    title(c, [("WHAT IT DEPENDS ON", 60), ("& LAUNCH PLAN", 150)], max_w=620)
+    page_number(c, 6)
+    bullets(c, [
+        "Depends on: a browser with speech (Chrome; internet needed on Android), FastAPI and SQLite in one Docker image, no paid keys, a typed fallback.",
+        "Limits: speech not yet tested on real phones. A wholesale distributor is a trader, so no payment-date law applies. Not legal advice.",
+        "Launch: 2 or 3 kirana or hardware shops and one distributor. Time voice against typing, record real speech, report wrong-and-unflagged values.",
+        "Then: accounting-ready export, supplier catalogue import, an offline recogniser.",
+    ], top=H - 300, size=15, gap=10)
+    footnote(c, f"github.com/tannirutarunkumar27/voice_hack | {FACTS['tests']} automated tests | Built during the hackathon with an AI coding assistant (Claude Code), directed by its owner.", y=26)
 
 
 def build() -> None:
     c = canvas.Canvas(str(OUT), pagesize=(W, H))
-
-    _title_slide(c)
-    c.showPage()
-
-    _slide(c, 2, "The problem", "Counted by hand, typed in later",
-        [
-            ("fg", "A distributor's delivery arrives at a kirana store, a small factory or a builder's gate. Cartons and bags are counted by hand while unloading."),
-            ("fg", "The count is written on the bill or typed into a register or Tally later, from memory or a scrap of paper."),
-            ("bad", "Shortages and damage get missed — or noticed too late to raise a valid objection."),
-            ("muted", "To confirm in the pilot: how storekeepers actually receive goods today."),
-        ],
-        note="Honest note: this is a real, narrow pain — not a novel or unsolved one. The edge is how we handle it, below.")
-    c.showPage()
-
-    _slide(c, 3, "Users & who pays", "One busy user, a clear buyer",
-        [
-            ("fg", "User: the shopkeeper or storekeeper receiving stock: busy hands, phone in pocket, speaks Hindi or Hinglish. About 9 in 10 Indians do not speak English (Census 2011: 10.6% do, as cited on the hackathon page)."),
-            ("fg", "Payer: the kirana owner, or a small distributor, manufacturer or builder who needs the record and the claim."),
-            ("accent", "Voice fits because the task is done while unloading — typing a form there is the friction."),
-        ],
-        note="Fits the brief: something people do today by typing/tapping/filling forms, made to work by voice.")
-    c.showPage()
-
-    _slide(c, 4, "How it works", "Question only the doubtful or costly",
-        [
-            ("fg", "Speak a line: 'tel das carton, do phate hue.' (or 'cement pachaas bori, do phati hui.')"),
-            ("fg", "The app matches it to the delivery challan's open lines and decides:"),
-            ("ok", "Clean, cheap, matching line -> saved silently, no interruption."),
-            ("warn", "Doubtful or costly -> one question: which item? among or extra? short? costly line?"),
-            ("fg", "Finish -> receipt note, problem list, unsent objection draft, payment due date, and a tamper-evident record."),
-        ],
-        note="Count is blind: the challan quantity stays hidden until counted. Quantities are kept separate, so a part shipment is never a false shortage. Logic is deterministic code, no LLM.")
-    c.showPage()
-
-    _slide(c, 5, "Why it stands up", "Discipline, measured — not novelty",
-        [
-            ("muted", "Voice receiving already exists: Honeywell/Lucas in warehouses, ArgusAI in a hackathon. We say so."),
-            ("ok", "Our edge: count blind, compare to the challan, ask only when unsure or expensive, and never let a draft push the payment date later."),
-            ("ok", f"Measured on {FACTS['lines']} typed, synthetic lines: {FACTS['silent']} wrong values saved without a question (95% upper bound {FACTS['bound']}). Real speech is not measured yet."),
-            ("fg", "The MSMED due date shows only for eligible MSME suppliers, and a one-tap objection never buys the buyer time."),
-        ],
-        note="Savings are presented as break-even + measured time vs typing, not an unproven rupee headline.")
-    c.showPage()
-
-    _slide(c, 6, "What it depends on", "Keyless by design",
-        [
-            ("fg", "Browser Web Speech API for speech-to-text. On Chrome for Android it needs the internet; typed entry and an offline queue cover the gaps."),
-            ("fg", "FastAPI + SQLite in one Docker image. Our own parser, matcher and ask-engine. No paid API keys."),
-            ("warn", "Known limits: browser STT varies by device; confidence is unreliable; phrase biasing unsupported on Android Chrome."),
-            ("warn", "Distributors to kirana stores are usually traders, so the MSMED payment panel says 'not determined'. The objection draft is commercial, not statutory; a prototype can't verify Udyam."),
-        ],
-        note="Meets the brief's rule: public code that starts without any secret keys.")
-    c.showPage()
-
-    _slide(c, 7, "Launch plan", "Prove it on one real dock",
-        [
-            ("fg", "Pilot: 2-3 kirana stores or storekeepers, and one distributor. Time voice vs typing on the same receipts; record real utterances."),
-            ("fg", "Report three numbers: wrong values saved without a question, questions per receipt, seconds to a verified save."),
-            ("accent", "Break-even framing: target higher-volume docks where saved minutes clear the software cost."),
-            ("fg", "Then: export to Tally/accounting (file first), supplier catalogue import, offline recogniser as a stretch."),
-        ],
-        note="Reversible until two facts are in: a storekeeper's real routine, and the pilot's timing result.")
-    c.showPage()
-
-    _slide(c, 8, "The ask", "Speak what arrived",
-        [
-            ("ok", "A storekeeper without a warehouse system speaks what arrived; the app questions only what's doubtful and leaves a record both sides can check."),
-            ("fg", f"Built during the hackathon with an AI coding assistant (Claude Code), directed by its owner. Keyless. {FACTS['tests']} tests."),
-            ("accent", "github.com/tannirutarunkumar27/voice_hack"),
-        ],
-        note="Thank you.")
-    c.showPage()
-
+    c.setTitle("MaalCheck: speak what arrived")
+    c.setAuthor("MaalCheck")
+    c.setSubject("India Runs on Voice: Livelihoods and small business")
+    for page in (page1, page2, page3, page4, page5, page6):
+        paper(c)
+        page(c)
+        c.showPage()
     c.save()
     print(f"wrote {OUT}")
 
