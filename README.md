@@ -6,6 +6,8 @@ A voice receiving check for goods arriving at a small business: a **kirana store
 
 The screen **changes with the shop**: a kirana delivery gets a green awning-and-shelves look, a hardware or plumbing delivery a navy-and-copper pipes-and-tools look, and everything else the default dock. The type is set per delivery (or guessed from the items).
 
+There are two ways to speak: hold the mic for one line, or tap **Say the delivery: 10 seconds** and say several items with short pauses; the app keeps listening for ten seconds, saving or questioning each phrase.
+
 Theme: **Livelihoods and small business**, whose own example on the hackathon page is voice tools for shopkeepers and kirana stores. No API keys, no accounts, starts with one command.
 
 ## What this is not

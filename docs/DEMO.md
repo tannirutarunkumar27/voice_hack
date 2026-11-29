@@ -21,13 +21,12 @@ Goal: show the product working by voice, show the discipline (it asks only what 
 - Tap **CH-2026-0533, Sharma Distributors** (it is first in the list).
 - Say: "The challan quantity is hidden until I count. That way the number is a real count, not a nod to the paper."
 
-**0:30 to 1:00: clean lines, no interruption**
-- Hold the mic: **"atta bees bori."** It saves with no question.
-- Hold the mic: **"sabun chhe dabbe."** Saves.
+**0:30 to 1:00: clean lines, no interruption (the ten-second round)**
+- Tap **Say the delivery: 10 seconds**, then say **"atta bees bori"**, pause, **"sabun chhe dabbe"**, pause. Both save with no question. (Holding the mic for one line still works.)
 - Say: "Matching, ordinary lines just save. It only interrupts when it should."
 
 **1:00 to 1:40: the doubtful line**
-- Hold the mic: **"tel das carton, do phate hue."**
+- In the same round, or a new one: **"tel das carton, do phate hue."**
 - The question appears with the heard number large and its Hindi word: *"2 damaged. Among the 10 counted, or extra?"* Tap **Among**.
 - Say: "It did not guess. Two damaged cartons change what is accepted and what can be claimed."
 

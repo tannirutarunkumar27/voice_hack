@@ -87,7 +87,7 @@ function tradeTag(trade) {
   return h("span", { class: "trade-tag" }, tradeIcon(trade), t("trade_" + trade));
 }
 
-function removeDock() { const d = $("dock"); if (d) d.remove(); }
+function removeDock() { stopRound(); const d = $("dock"); if (d) d.remove(); }
 
 function errorText(e) {
   if (e instanceof NetError) return t("offline");
@@ -179,6 +179,7 @@ function showReceive() {
         R.tally),
       R.ledger),
     R.heard,
+    roundBox(),
     typedForm()));
   buildDock();
   renderLedger(); renderTally(); setHeardText("");
@@ -296,6 +297,7 @@ function buildDock() {
   // Hold to speak, or tap to start and tap to stop. Pointer events cover mouse and touch.
   speak.addEventListener("pointerdown", (e) => {
     e.preventDefault();
+    if (S.round) { stopRound(); return; }
     if (Speech.listening) { Speech.stop(); return; }
     S.lastPressAt = Date.now();
     startListening();
@@ -340,6 +342,75 @@ function startListening() {
     },
   });
   if (!started) setSpeakState(false);
+}
+
+// ---- a ten-second round: say the goods and counts, pausing between items ---------
+const ROUND_MS = 10000;
+const ROUND_SPLIT = /[,।]|\b(?:phir|then|next|agla)\b|फिर/i;   // never "aur": it can open a damage clause
+
+function roundBox() {
+  R.roundBtn = h("button", { class: "btn block", id: "round", type: "button", onclick: () => { if (S.round) stopRound(); else startRound(); } }, t("round_btn"));
+  R.roundBar = h("div", { class: "roundbar", "aria-hidden": "true" }, h("i", {}));
+  return h("div", { class: "board roundbox stack" }, R.roundBtn, R.roundBar, h("p", { class: "muted small" }, t("round_help")));
+}
+
+function roundParts(text) {
+  return (text || "").split(ROUND_SPLIT).map((x) => x.trim()).filter(Boolean);
+}
+
+function startRound() {
+  if (S.round || (S.sheet && S.sheet.keypad)) return;
+  if (!Speech.supported) { toast(t("no_speech_api")); return; }
+  if (!Speech.secure) { toast(t("insecure")); return; }
+  const round = { end: Date.now() + ROUND_MS, lines: 0, timer: null };
+  S.round = round;
+  R.roundBar.classList.remove("go"); void R.roundBar.offsetWidth; R.roundBar.classList.add("go");
+  const tick = () => {
+    const left = Math.max(0, Math.ceil((round.end - Date.now()) / 1000));
+    R.roundBtn.textContent = t("round_live").replace("{n}", String(left));
+    if (Date.now() >= round.end) { Speech.stop(); stopRound(); }
+  };
+  tick();
+  round.timer = setInterval(tick, 250);
+  listenOnce(round);
+}
+
+// One phrase at a time: the engine ends each recognition at a pause, we save it, and listen again until time is up.
+function listenOnce(round) {
+  if (S.round !== round) return;
+  S.lineT0 = Date.now();
+  setHeardText(t("listening"));
+  setSpeakState(true);
+  const started = Speech.start({
+    lang: S.speechLang,
+    onInterim: (txt) => setHeardText(txt),
+    onFinal: (txt, alts) => {
+      const parts = roundParts(txt);
+      round.lines += parts.length;
+      parts.forEach((part) => submitLine(part, parts.length === 1 ? alts : [], null));
+    },
+    onEnd: () => {
+      setSpeakState(false);
+      if (S.round === round && Date.now() < round.end - 400) setTimeout(() => listenOnce(round), 60);
+    },
+    onError: (code) => {
+      if (code === "not-allowed" || code === "service-not-allowed") { toast(t("mic_denied")); stopRound(); }
+      else if (code === "network") { toast(t("speech_net")); stopRound(); }
+    },
+  });
+  if (!started) setTimeout(() => listenOnce(round), 120);
+}
+
+function stopRound() {
+  const round = S.round;
+  if (!round) return;
+  S.round = null;
+  clearInterval(round.timer);
+  if (Speech.listening) Speech.stop();
+  setSpeakState(false);
+  if (R.roundBtn) R.roundBtn.textContent = t("round_btn");
+  if (R.roundBar) R.roundBar.classList.remove("go");
+  toast(t("round_done").replace("{n}", String(round.lines)));
 }
 
 // ---- sending lines --------------------------------------------------------

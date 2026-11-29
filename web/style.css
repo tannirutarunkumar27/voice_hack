@@ -373,6 +373,12 @@ button.line { cursor: pointer; }
 .input[aria-invalid="true"] { border-color: var(--danger); }
 .typed { display: flex; gap: var(--s2); }
 .typed .input { flex: 1; }
+/* A ten-second round: the bar fills while the app listens. The bar is information, so it keeps moving under reduced motion. */
+.roundbox { gap: var(--s3); }
+.roundbar { height: 12px; border-radius: 6px; background: var(--board-edge); overflow: hidden; }
+.roundbar i { display: block; height: 100%; width: 0; background: var(--hero); }
+.roundbar.go i { animation: roundfill 10s linear forwards; }
+@keyframes roundfill { from { width: 0; } to { width: 100%; } }
 details.type { background: var(--board); color: var(--on-board); border: 3px solid var(--board-edge); border-radius: var(--r-slip); padding: 0 var(--s4); }
 details.type[open] { padding-bottom: var(--s3); }
 details.type > summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; color: var(--bar-link); font-weight: var(--w-bold); }

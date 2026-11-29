@@ -46,6 +46,7 @@ jobs:
               for i in $(seq 1 30); do curl -sf http://127.0.0.1:8020/api/health >/dev/null && break; sleep 1; done
               echo "== $MODE / $SCHEME =="
               BASE=http://127.0.0.1:8020 SCHEME=$SCHEME node scripts/ui_smoke.js
+              if [ "$SCHEME" = light ]; then BASE=http://127.0.0.1:8020 node scripts/ui_round.js; fi
               kill $SERVER; wait $SERVER 2>/dev/null || true
             done
           done

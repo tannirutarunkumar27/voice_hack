@@ -1,44 +1,50 @@
-# Demo video plan (3:00 limit)
+# Demo video plan: your own voice, live in the app (3:00 limit)
 
-Two versions of the same video:
+No synthetic voice anywhere. The voice in the video is yours, and the app listens to it live. The centrepiece is the **ten-second round**: tap **Say the delivery: 10 seconds**, say each item and its count with a short pause between items, and the app listens, saves clean lines and asks about doubtful ones.
 
-1. **`video/build/MaalCheck_demo.mp4`**: made by `python video/make_video.py`. A scripted screen recording of the real app with a synthetic narration voice. Upload this if you are short on time.
-2. **Your own voice on a phone** (better for judges, and the only way to show real speech). Follow the shot list below and `docs/DEMO.md`.
+## Before you record (10 minutes)
 
-## What the video must do
+1. **Where:** a laptop or phone with **Chrome**, on `http://localhost:8000` (run `docker compose up --build`) or an `https` link. Voice does not work on plain `http` over a network address. Chrome's speech recogniser sends audio to Google, so you need the internet.
+2. **Recorder with microphone on:**
+   - Laptop: Windows `Win+G` (Game Bar, tick the mic), macOS `Cmd+Shift+5` then Options, Microphone, or OBS.
+   - Android: the built-in screen recorder with the microphone on. iPhone: Control Centre, long-press record, tap Microphone.
+3. **Fresh data:** restart the server (or `docker compose down -v && docker compose up --build`) so delivery CH-2026-0533 is uncounted.
+4. **Quiet room, mic close.** A little real noise is fine; do not hide it.
+5. Do one full practice. Rehearse each round: items you will say, then pause 1 second between items.
 
-The submission asks for a demo of at most 3 minutes. The judging criteria are only visible on the logged-in dashboard, so check them before you record. The plan assumes the usual four: does it solve a real problem, does it work, is it usable, is it honest about its limits.
+## Run of show (about 2:40 of recording; the cards add 8 seconds)
 
-| Time | Scene | What is on screen | Message |
-|---|---|---|---|
-| 0:00 to 0:22 | Problem | Home list | A kirana counts a distributor's cartons by hand; shortages and damage are found late. |
-| 0:22 to 0:42 | Open the delivery | Screen repaints green (kirana) | The look follows the shop. Challan quantities are hidden until you count. |
-| 0:42 to 1:05 | Clean lines | Atta and soap lines save | Matching lines never interrupt. Say plainly that lines are typed here (no microphone). |
-| 1:05 to 1:30 | Doubtful line | Oil, two torn: question sheet, big number with Hindi word | It asks one short question only when money or a claim depends on it. |
-| 1:30 to 1:50 | Short delivery | Biscuits: ordered 12, challan 10 | It will not call a part shipment a shortage by itself. |
-| 1:50 to 2:05 | Correction | Keypad recount | Repairs are kept in the record. |
-| 2:05 to 2:30 | The record | Stamp, problem list, objection draft (not sent), "not determined" payment date | A person sends the draft; the app does not invent a legal date for a trader. |
-| 2:30 to 2:42 | Verify | Public verify page | The supplier checks the code with no login. |
-| 2:42 to 2:50 | Other shop | Hardware delivery, navy and copper | Same app, another shop. |
-| 2:50 to 3:00 | Honest close | Numbers card, repo link | Not new; measured on typed lines only; AI-assisted; code is public. |
+| Time | Do | Say (your own words, close to this) |
+|---|---|---|
+| 0:00 | Home list on screen | "A distributor's truck reaches a kirana store. Someone counts cartons by hand and writes on the bill. Shortages and damaged cartons get noticed late. MaalCheck lets the shopkeeper just say what arrived." |
+| 0:25 | Open **CH-2026-0533, Sharma Distributors**. The screen turns green | "The screen repaints for the kind of shop. The challan quantities are hidden until I count, so it is a real count." |
+| 0:40 | Tap **Say the delivery: 10 seconds**. Watch the countdown bar | *Round 1, spoken to the app:* **"atta bees bori"** (pause) **"sabun chhe dabbe"** (pause) **"tel das carton, do phate hue"** |
+| 0:55 | Lines appear. The oil question opens: among the 10 or extra | "Two lines were clean and saved with no interruption. The torn cartons change what is accepted and claimable, so it asks. I tap *Among*." |
+| 1:20 | Tap the round button again | *Round 2:* **"biscuit das carton"** |
+| 1:35 | The part-shipment question opens | "The order said twelve, the challan lists ten. It will not call that a shortage by itself. I tap *Supplier is short*." |
+| 1:55 | Show one repair (tap atta, keypad) *or* keep a misheard take | "A mistake: I fix it on the keypad. The correction is kept in the record." |
+| 2:10 | **Finish**. Stamp, problem list, type a reason, objection draft, "not determined" payment date | "A draft objection is prepared, never sent. Sharma is a wholesale trader, so the delayed-payment law does not apply and the app says so." |
+| 2:30 | Verify page with the check code | "The supplier checks this code on a public page with no login." |
+| 2:40 | Stop | Stop recording. |
 
-## Rules (what keeps it honest)
+If the engine mishears, **leave it in** and show the repair. Say plainly that browser speech varies by phone and accent.
 
-- Say that the lines are typed if they are. Never present typed lines as speech. If you record on a phone, say that Chrome's speech recogniser sends audio to Google and needs the internet.
-- Quote only numbers the repo can reproduce: 74 typed lines, 0 saved wrong without a question, 95% upper bound 4.9% (`python scripts/measure.py`).
-- No rupee savings, no "first of its kind", no "powered by Wispr".
-- Say it was built with an AI coding assistant.
+## Finish the video
 
-## If you record your own voice (recommended)
+```bash
+python video/finish_video.py my_recording.mp4
+```
 
-1. Use a phone in Chrome, `https` or `localhost`. Do one practice run, then restart the server so the delivery is uncounted.
-2. Screen-record the phone (Android: built-in recorder; iPhone: Control Centre) and speak the lines live: `atta bees bori`, `sabun chhe dabbe`, `tel das carton do phate hue`, `biscuit das carton`.
-3. Keep one honest misheard take and show the keypad repair.
-4. Narrate with the clips in `video/narration.json` as your script (about 2:25 of speech).
-5. Optional: to put your voice on the scripted screen recording instead, record each clip to `video/build/<id>.wav` and run `python video/make_video.py --no-synth`.
+That adds a 3-second title card and a 5-second end card (the measured numbers and the repo link), levels the sound and refuses anything over 3:00 or without an audio track. It never adds speech. Output: `video/build/MaalCheck_demo_live.mp4`. Add `--note "Recorded on a Redmi Note 12, Chrome"` for a line under the title.
+
+Trim your raw recording first if it is longer than 2:50.
+
+## What you may and may not say
+
+- The round listens for ten seconds and takes what it hears. Say that it works phrase by phrase: pause between items.
+- Quote only reproducible numbers: 74 typed lines, 0 saved wrong without a question, 95% upper bound 4.9% (`python scripts/measure.py`). Say those are typed test lines, not speech. If you collect real sessions (`/api/export/utterances.json`), quote them separately.
+- Never claim savings, novelty, or "powered by Wispr". Say it was built with an AI coding assistant.
 
 ## Upload
 
-1. YouTube: upload as **Unlisted or Public**, title "MaalCheck: voice receiving check for kirana stores (India Runs on Voice)".
-2. Check it plays in a private window and is at most 3:00.
-3. Paste the link in the submission form, along with the public GitHub repo and the PDF deck.
+YouTube, **Unlisted or Public**, title "MaalCheck: voice receiving check for kirana stores (India Runs on Voice)". Check it plays in a private window and is at most 3:00, then paste the link in the submission with the repo and the PDF deck.
