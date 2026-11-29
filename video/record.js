@@ -174,12 +174,46 @@ const standIn = () => {
   await go(BASE + "/");
   await page.waitForSelector(".delivery");
   await N("w1", async () => { await tap(page.locator('.delivery:has-text("0512")')); await page.waitForSelector(".ledger .line"); });
-  await N("x1", async () => { await page.mouse.move(800, 450, { steps: 20 }); });
-  await page.evaluate(() => {
-    const e = document.createElement("div"); e.id = "vo-end";
-    e.innerHTML = "<div><b>MaalCheck</b> · voice receiving check</div><small>Measured on 74 typed, synthetic lines: 0 saved wrong without a question (95% upper bound 4.9%).<br>Not tested on real speech yet. Savings not measured.</small><small>github.com/tannirutarunkumar27/voice_hack</small>";
-    document.body.appendChild(e);
+
+  // Voice again on the hardware delivery: first with no network, then a high-value line that must be confirmed.
+  await setBadge(BADGE);
+  const HOLD = async (id) => {
+    const b = await page.locator("#speak").boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 14 });
+    await page.mouse.down(); await wait(0.4);
+    await SHOP(id);
+    await page.mouse.up();
+  };
+  await N("o2", async (s0) => { await ctx.setOffline(true); await waitUntil(s0, "o2", 0.8); });
+  await HOLD("p5");
+  await page.waitForSelector('.banner:has-text("waiting")', { timeout: 8000 }).catch(() => {});
+  await wait(1.2);
+  await N("o3", async () => { await ctx.setOffline(false); await page.locator(".ledger li", { hasText: "PVC" }).locator(".mark.clean").waitFor({ timeout: 15000 }); });
+  await N("t1", async () => { await wait(0.3); });
+  await HOLD("p6");
+  await sheet.waitFor(); await wait(0.8);
+  await N("t2", async () => { await tap(page.locator(".sheet .opt").first()); await sheet.waitFor({ state: "detached" }); });
+  await setBadge("");
+
+  await N("n1", async () => {
+    await tap(page.locator(".top .link:has-text('Back')")); await page.waitForSelector(".delivery");
+    await tap(page.locator(".link:has-text('Numbers')")); await page.waitForSelector(".metrics"); await wait(1.5);
   });
+  await N("l1", async () => {
+    await tap(page.locator(".top .link:has-text('Back')")); await page.waitForSelector(".delivery");
+    await tap(page.locator(".top .link:has-text('Settings')"));
+    await tap(page.locator('button:has-text("हिन्दी")'));
+    await tap(page.locator(".top .link").first()); await page.waitForSelector(".delivery"); await wait(0.8);
+  });
+  const card = (html) => page.evaluate((h) => {
+    let e = document.getElementById("vo-end");
+    if (!e) { e = document.createElement("div"); e.id = "vo-end"; document.body.appendChild(e); }
+    e.innerHTML = h;
+  }, html);
+  await card("<div><b>MaalCheck</b> · who it is for</div><small>Kirana and hardware shops that take stock from distributors.</small><small>Depends on: Chrome speech (internet needed on Android), the distributor's challan list. No paid keys; typed fallback.</small><small>Launch: 2 or 3 shops and one distributor. Time voice against typing, record real speech, report wrong-and-unflagged values.</small>");
+  await N("u1");
+  await N("x1");
+  await card("<div><b>MaalCheck</b> · voice receiving check</div><small>Measured on 74 typed, synthetic lines: 0 saved wrong without a question (95% upper bound 4.9%).<br>Not tested on real speech yet. Savings not measured.</small><small>github.com/tannirutarunkumar27/voice_hack</small>");
   await N("x2");
   await N("x3");
   await wait(1.0);

@@ -2,7 +2,7 @@
  {
   "id": "h1",
   "voice": "narrator",
-  "text": "When a distributor's truck reaches a kirana store, someone counts the cartons by hand and writes on the bill. Shortages and damaged goods are noticed late, if at all."
+  "text": "When a distributor's truck reaches a kirana store, someone counts the cartons by hand and writes on the bill. Shortages and damage get noticed late, if at all."
  },
  {
   "id": "h2",
@@ -12,12 +12,12 @@
  {
   "id": "o1",
   "voice": "narrator",
-  "text": "I open today's delivery from Sharma Distributors. The screen repaints for the kind of shop, and the challan quantities stay hidden until I count."
+  "text": "I open today's delivery from Sharma Distributors. The screen repaints for the shop, and the challan quantities stay hidden until I count."
  },
  {
   "id": "c0",
   "voice": "narrator",
-  "text": "A note on this recording. It has no microphone, so a scripted stand-in plays the browser's speech engine, and the shopkeeper's voice is synthetic. Everything after the transcript is the app's real code."
+  "text": "No microphone here, so a scripted stand-in plays the browser's speech engine, and both voices are synthetic. Everything after the transcript is the app's real code."
  },
  {
   "id": "r0",
@@ -45,7 +45,7 @@
  {
   "id": "d2",
   "voice": "narrator",
-  "text": "Atta and soap were clean, so they saved with no interruption. Oil has two torn cartons, which change what is accepted and claimed, so it asks one question. I tap among."
+  "text": "Atta and soap were clean, so they saved with no interruption. Oil has two torn cartons, which change what is accepted and claimed, so it asks. I tap among."
  },
  {
   "id": "h3",
@@ -61,7 +61,7 @@
  {
   "id": "s5",
   "voice": "narrator",
-  "text": "The order said twelve, but the challan lists ten. It will not call that a shortage by itself. I tap supplier is short."
+  "text": "The order said twelve, the challan lists ten. It will not call that a shortage by itself. I tap supplier is short."
  },
  {
   "id": "f1",
@@ -89,9 +89,56 @@
   "text": "For a hardware store, the same app repaints in navy and copper."
  },
  {
+  "id": "o2",
+  "voice": "narrator",
+  "text": "Shops lose signal. I go offline and say pipe, twenty five. The line waits on the phone."
+ },
+ {
+  "id": "p5",
+  "voice": "shop",
+  "text": "पाइप पच्चीस पीस",
+  "say": "पाइप पच्चीस पीस"
+ },
+ {
+  "id": "o3",
+  "voice": "narrator",
+  "text": "Back online, it sends itself and saves."
+ },
+ {
+  "id": "t1",
+  "voice": "narrator",
+  "text": "Floor tiles are worth fifty-four thousand rupees, so a high-value line is confirmed first."
+ },
+ {
+  "id": "p6",
+  "voice": "shop",
+  "text": "टाइल्स साठ डिब्बे",
+  "say": "टाइल्स साठ डिब्बे"
+ },
+ {
+  "id": "t2",
+  "voice": "narrator",
+  "text": "I tap yes."
+ },
+ {
+  "id": "n1",
+  "voice": "narrator",
+  "text": "The numbers screen keeps score honestly: questions asked, and clean lines later corrected."
+ },
+ {
+  "id": "l1",
+  "voice": "narrator",
+  "text": "And the whole screen switches to Hindi."
+ },
+ {
+  "id": "u1",
+  "voice": "narrator",
+  "text": "It is for kirana and hardware shops taking stock from distributors. It needs Chrome's speech, an internet connection and the distributor's challan list. The pilot is two or three shops and one distributor, with voice timed against typing."
+ },
+ {
   "id": "x1",
   "voice": "narrator",
-  "text": "Voice receiving is not new. This one needs no keys, understands Hindi numbers, and is built around when to ask."
+  "text": "Voice receiving is not new. This one needs no keys, and is built around when to ask."
  },
  {
   "id": "x2",
