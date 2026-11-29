@@ -209,11 +209,11 @@ def page4(c):
     title(c, [("THE SOLUTION", 230)])
     page_number(c, 4)
     bullets(c, [
-        "Say what arrived, in Hindi, Hinglish or English: \"atta bees bori, tel das carton, do phate hue\".",
+        "Say what arrived, in Hindi, Hinglish or English: \"atta bees bori, tel das carton, do phate hue\". Hold to speak a line, or tap once and say the whole delivery in ten seconds.",
         "Matching lines save at once. It asks ONE short question only when something is doubtful: a different count, damaged-among-or-extra, a short challan.",
         "It ends in a receipt note, a problem list, an unsent objection draft and a check code the supplier can verify.",
-        "No keys and no accounts. It runs in a browser, accepts typed lines too, and the screen follows the shop: kirana, hardware, building.",
-    ], top=H - 322, size=16, gap=12)
+        "No keys, no accounts. It runs in a browser, accepts typed lines, and the screen follows the shop: kirana, hardware, building.",
+    ], top=H - 312, size=14.5, gap=8)
 
 
 def page5(c):
@@ -252,11 +252,11 @@ def page6(c):
     title(c, [("WHAT IT DEPENDS ON", 60), ("& LAUNCH PLAN", 150)], max_w=620)
     page_number(c, 6)
     bullets(c, [
-        "Depends on: a browser with speech (Chrome; internet needed on Android), FastAPI and SQLite in one Docker image, no paid keys, a typed fallback.",
-        "Limits: speech not yet tested on real phones. A wholesale distributor is a trader, so no payment-date law applies. Not legal advice.",
+        "Depends on: Chrome's speech recognition (it sends audio to Google, so it needs the internet). No AI model runs in the product: parsing and the ask rules are our own code. FastAPI and SQLite in one Docker image, no paid keys.",
+        "If speech stops or costs money: the typed box and sample lines keep working, and an offline recogniser is the next step. Not yet tested on real phones. A wholesale distributor is a trader, so no payment-date law applies. Not legal advice.",
         "Launch: 2 or 3 kirana or hardware shops and one distributor. Time voice against typing, record real speech, report wrong-and-unflagged values.",
         "Then: accounting-ready export, supplier catalogue import, an offline recogniser.",
-    ], top=H - 300, size=15, gap=10)
+    ], top=H - 300, size=14.5, gap=9)
     footnote(c, f"github.com/tannirutarunkumar27/voice_hack | {FACTS['tests']} automated tests | Built during the hackathon with an AI coding assistant (Claude Code), directed by its owner.", y=26)
 
 
