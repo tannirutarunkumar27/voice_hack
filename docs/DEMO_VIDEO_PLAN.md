@@ -12,6 +12,18 @@ No synthetic voice anywhere. The voice in the video is yours, and the app listen
 4. **Quiet room, mic close.** A little real noise is fine; do not hide it.
 5. Do one full practice. Rehearse each round: items you will say, then pause 1 second between items.
 
+## Test first: can your phone record and listen at once? (2 minutes)
+
+Android lets only one app use the microphone at a time (developer.android.com, "sharing audio input"). A screen recorder with the mic on and Chrome's speech recognition may fight over it. Test: start the screen recorder with the mic on, open the app, tap Hold or tap to speak, say "atta bees bori", stop, and play the recording back.
+
+- **Both work** (the line was recognised and your voice is on the recording): record the whole demo in one take.
+- **One fails:** record the screen silently while you speak to the app, then record your narration separately in the phone's voice recorder. Clap once, then say "3, 2, 1", at the start so the two can be lined up. Say in the description that the narration was recorded separately.
+- **On a laptop** (Chrome, with Windows Game Bar `Win+Alt+R`, OBS or macOS `Cmd+Shift+5`) mic sharing usually works, but test it the same way.
+
+Hand-over: try the chat upload first. Drive, YouTube, WeTransfer and Telegram links may not be reachable from the assistant's container. A GitHub release asset (up to 2 GiB) works; the browser upload limit is 25 MiB.
+
+Description line for YouTube: "Recorded live in Chrome. Voice is the presenter's own." (Change it to match what you actually did.) Full research: `reports/Human voice demo video options.md`.
+
 ## Run of show (about 2:40 of recording; the cards add 8 seconds)
 
 | Time | Do | Say (your own words, close to this) |
