@@ -1,0 +1,12 @@
+{
+ "h1": "A distributor's truck reaches a kirana store. Someone counts cartons by hand and writes on the bill. Shortages and damaged cartons get noticed late. MaalCheck lets the shopkeeper just say what arrived.",
+ "o0": "Let us see. Open.",
+ "o1": "The screen repaints for the kind of shop. The challan quantities are hidden until I count, so it is a real count.",
+ "r0": "आटा बीस बोरी · साबुन छह डिब्बे · तेल दस कार्टन, दो फटे हुए",
+ "d2": "Two lines were clean and saved with no interruption. The torn cartons change what is accepted and claimable, so it asks. I tap among.",
+ "p4": "बिस्कुट दस कार्टन",
+ "s5": "The order said twelve, the challan lists ten. It will not call that a shortage by itself. I tap supplier is short.",
+ "f1": "A mistake: I fix it on the keypad. The correction is kept in the record.",
+ "r1": "A draft objection is prepared, never sent. Sharma is a wholesale trader, so the delayed-payment law does not apply, and the app says so.",
+ "v1": "The supplier checks this code on a public page, with no login."
+}
