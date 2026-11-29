@@ -45,7 +45,8 @@ const CSS = `
   const go = async (url) => { await page.goto(url); await overlay(); if (badge) await setBadge(badge); };
   const mouse = { x: 800, y: 450 };
   const tap = async (loc) => {
-    await loc.scrollIntoViewIfNeeded();
+    await loc.evaluate((e) => { if (getComputedStyle(e).position !== 'fixed' && !e.closest('.dock,.sheet')) e.scrollIntoView({ block: 'center' }); });
+    await wait(0.25);
     const b = await loc.boundingBox();
     const x = b.x + b.width / 2, y = b.y + b.height / 2;
     await page.mouse.move(x, y, { steps: 14 });
