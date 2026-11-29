@@ -25,6 +25,16 @@ ALIASES: dict[str, list[str]] = {
     "tiles": ["tiles", "tile", "tails", "टाइल्स"],
     "pipe": ["pipe", "paip", "पाइप"],
     "wire": ["wire", "taar", "तार"],
+    # a kirana's stock
+    "atta": ["atta", "ata", "aata", "आटा", "flour"],
+    "oil": ["oil", "tel", "तेल", "sunflower", "refined"],
+    "biscuits": ["biscuit", "biscuits", "बिस्किट", "biskut"],
+    "soap": ["soap", "sabun", "साबुन"],
+    "sugar": ["sugar", "cheeni", "chini", "चीनी", "shakkar"],
+    "rice": ["rice", "chawal", "चावल"],
+    "dal": ["dal", "daal", "दाल"],
+    "salt": ["salt", "namak", "नमक"],
+    "tea": ["tea", "chai", "चाय", "chaipatti"],
 }
 
 _DEV_TO_ROMAN = {

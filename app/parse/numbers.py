@@ -211,7 +211,7 @@ _ROMAN_EN_UNITS = {_skeleton(k) for k in _EN_UNITS}
 _DEV_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 _TOKEN_RE = re.compile(
     r"[0-9०-९]+(?:,[0-9०-९]{2,3})*(?:\.[0-9]+)?"
-    r"|[A-Za-z]+|[ऀ-ॿ]+"
+    r"|[A-Za-z]+|[ऀ-ॣॱ-ॿ]+"      # not the danda or double danda (U+0964, U+0965) or digits
 )
 
 

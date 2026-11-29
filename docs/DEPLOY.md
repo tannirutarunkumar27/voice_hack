@@ -1,5 +1,9 @@
 # Deploying the live link
 
+**What the official page says.** The Round 2 card lists the live link as *"Working until 2 Dec"* (2 Dec is the shortlist date). Your own dashboard calls it optional with a small bonus if it works. Nothing public says how it is checked, so the safe reading is: if you submit a link, it must answer, with the main screen, from now until at least 2 Dec, and again for the 13 Dec finale if you are shortlisted.
+
+**Keeping a free host awake.** `.github/workflows/keepalive.yml` pings `/healthz` every 10 minutes and stops itself after 3 Dec. It does nothing until you add a repository variable `LIVE_URL` (Settings, Secrets and variables, Actions, Variables). A free Render instance still loses its database on a restart, so the seeded demo data comes back; do not rely on anything you typed in.
+
 The live link is **optional** (the submission page calls it a small bonus if it works). A link that is asleep or broken when someone opens it is worse than none, so only deploy it if you can check it on the morning of submission and again until the results are out.
 
 Nothing needs a secret key. One setting matters on any public URL: **`MAALCHECK_PIN`**, a PIN you choose. Without it anyone who finds the URL can change receipts. Tell the judges the PIN in the submission notes, or leave the PIN off a demo-only deployment that holds nothing real (and say so).

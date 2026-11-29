@@ -161,3 +161,11 @@ def test_verify_page_is_served_without_login(client, monkeypatch):
     monkeypatch.setenv("MAALCHECK_PIN", "4821")
     assert client.get("/verify.html").status_code == 200
     assert client.get("/verify.js").status_code == 200
+
+
+# ---- the names a judge's or a host's health check is likely to use ---------------------
+@pytest.mark.parametrize("path", ["/api/health", "/healthz", "/health"])
+def test_health_answers_on_the_usual_paths_even_behind_a_pin(client, monkeypatch, path):
+    monkeypatch.setenv("MAALCHECK_PIN", "4821")
+    r = client.get(path)
+    assert r.status_code == 200 and r.json()["status"] == "ok"

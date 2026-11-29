@@ -84,7 +84,7 @@ function contrastAudit() {
 
   // ---- home ----
   await page.waitForSelector(".delivery");
-  assert.strictEqual(await page.locator(".delivery").count(), 2, "two seeded deliveries");
+  assert.strictEqual(await page.locator(".delivery").count(), 3, "three seeded deliveries");
   assert.ok(!(await page.locator("#top").textContent()).includes("null"), "no literal 'null' in the top bar");
   await shot("home");
   await audit("home");
@@ -93,6 +93,9 @@ function contrastAudit() {
   await page.click('.delivery:has-text("0481")');
   await page.waitForSelector(".ledger .line");
   assert.ok(!(await page.locator(".ledger").textContent()).includes("Challan"), "challan quantity hidden until counted");
+  await page.click("details.type summary");
+  assert.ok((await page.locator(".chip").count()) >= 3, "sample lines offered for a judge without a microphone");
+  assert.match(await page.locator(".chip").first().textContent(), /^cement 98 bag$/, "built from the challan itself");
   await audit("receive");
 
   await say("cement 98 bag do phate hue");

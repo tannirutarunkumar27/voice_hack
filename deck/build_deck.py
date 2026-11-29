@@ -76,9 +76,10 @@ def _title_slide(c: canvas.Canvas) -> None:
     c.setFillColor(MUTED)
     c.setFont("Helvetica", 16)
     lines = [
-        "A keyless voice check for a receiving dock. The storekeeper speaks what",
-        "arrived; the app questions only what's doubtful, and leaves a record both",
-        "sides can check.",
+        "A keyless voice check for goods arriving at a kirana store, a small",
+        "distributor or a builder's dock. The shopkeeper says what arrived; the app",
+        "questions only what's doubtful, and leaves a record both sides can check.",
+        "Theme: Livelihoods and small business.",
     ]
     y = H - 280
     for ln in lines:
@@ -148,8 +149,8 @@ def build() -> None:
 
     _slide(c, 2, "The problem", "Counted by hand, typed in later",
         [
-            ("fg", "At a small factory / distributor / builder's gate, goods are counted by hand while unloading."),
-            ("fg", "The count is typed into a register or Tally later, from memory or a scrap of paper."),
+            ("fg", "A distributor's delivery arrives at a kirana store, a small factory or a builder's gate. Cartons and bags are counted by hand while unloading."),
+            ("fg", "The count is written on the bill or typed into a register or Tally later, from memory or a scrap of paper."),
             ("bad", "Shortages and damage get missed — or noticed too late to raise a valid objection."),
             ("muted", "To confirm in the pilot: how storekeepers actually receive goods today."),
         ],
@@ -158,8 +159,8 @@ def build() -> None:
 
     _slide(c, 3, "Users & who pays", "One busy user, a clear buyer",
         [
-            ("fg", "User: the storekeeper at the receiving dock — busy hands, phone in pocket, speaks Hindi/Hinglish."),
-            ("fg", "Payer: a small manufacturer, distributor or builder who needs the record and the claim."),
+            ("fg", "User: the shopkeeper or storekeeper receiving stock: busy hands, phone in pocket, speaks Hindi or Hinglish. About 9 in 10 Indians do not speak English (Census 2011: 10.6% do, as cited on the hackathon page)."),
+            ("fg", "Payer: the kirana owner, or a small distributor, manufacturer or builder who needs the record and the claim."),
             ("accent", "Voice fits because the task is done while unloading — typing a form there is the friction."),
         ],
         note="Fits the brief: something people do today by typing/tapping/filling forms, made to work by voice.")
@@ -167,7 +168,7 @@ def build() -> None:
 
     _slide(c, 4, "How it works", "Question only the doubtful or costly",
         [
-            ("fg", "Speak a line: 'cement pachaas bori, do phati hui.'"),
+            ("fg", "Speak a line: 'tel das carton, do phate hue.' (or 'cement pachaas bori, do phati hui.')"),
             ("fg", "The app matches it to the delivery challan's open lines and decides:"),
             ("ok", "Clean, cheap, matching line -> saved silently, no interruption."),
             ("warn", "Doubtful or costly -> one question: which item? among or extra? short? costly line?"),
@@ -191,14 +192,14 @@ def build() -> None:
             ("fg", "Browser Web Speech API for speech-to-text. On Chrome for Android it needs the internet; typed entry and an offline queue cover the gaps."),
             ("fg", "FastAPI + SQLite in one Docker image. Our own parser, matcher and ask-engine. No paid API keys."),
             ("warn", "Known limits: browser STT varies by device; confidence is unreliable; phrase biasing unsupported on Android Chrome."),
-            ("warn", "The MSMED panel is informational scaffolding, not legal advice; a keyless prototype can't verify Udyam."),
+            ("warn", "Distributors to kirana stores are usually traders, so the MSMED payment panel says 'not determined'. The objection draft is commercial, not statutory; a prototype can't verify Udyam."),
         ],
         note="Meets the brief's rule: public code that starts without any secret keys.")
     c.showPage()
 
     _slide(c, 7, "Launch plan", "Prove it on one real dock",
         [
-            ("fg", "Pilot: 2-3 storekeepers at one SME. Time voice vs typing on the same receipts; record real utterances."),
+            ("fg", "Pilot: 2-3 kirana stores or storekeepers, and one distributor. Time voice vs typing on the same receipts; record real utterances."),
             ("fg", "Report three numbers: wrong values saved without a question, questions per receipt, seconds to a verified save."),
             ("accent", "Break-even framing: target higher-volume docks where saved minutes clear the software cost."),
             ("fg", "Then: export to Tally/accounting (file first), supplier catalogue import, offline recogniser as a stretch."),

@@ -68,17 +68,21 @@ def run(spec: dict, test_speakers: set[str] | None) -> dict:
     embedded = {k: _lines_from_spec(v) for k, v in spec.get("challans", {}).items()}
     amap = dict(spec.get("aliases", {}))
     lines = None
+    seeded: dict[int, list[ChallanLine]] = {}      # challans read from the seeded database
     if "challan_id" in spec:
         db.init_db(force_seed=True)
         with db.read() as conn:
             lines = service.challan_lines(conn, spec["challan_id"], receipt_id=0)
             amap = {**db.alias_map(conn), **amap}
+            for cid in {u["challan_id"] for u in spec["utterances"] if "challan_id" in u}:
+                seeded[cid] = service.challan_lines(conn, cid, receipt_id=0)
 
     rows = []
     for u in spec["utterances"]:
         if test_speakers and u.get("speaker") not in test_speakers:
             continue
-        line_set = embedded.get(u.get("challan")) if u.get("challan") else lines
+        line_set = (seeded.get(u["challan_id"]) if "challan_id" in u
+                    else embedded.get(u.get("challan")) if u.get("challan") else lines)
         if line_set is None:
             continue
         alts = u.get("alternatives", [])

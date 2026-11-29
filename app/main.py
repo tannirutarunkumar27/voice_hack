@@ -115,6 +115,8 @@ def logout():
 
 # --- health ----------------------------------------------------------------
 @app.get("/api/health")
+@app.get("/healthz")
+@app.get("/health")
 def health():
     # Cheap on purpose: hosts ping this every few seconds. The full log walk is
     # GET /api/audit/verify; each receipt checks its own events when it is shown.

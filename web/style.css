@@ -103,7 +103,7 @@ body {
 h1, h2, h3, p { margin: 0; }
 button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
-.top, .board, .dock { --focus: var(--focus-on-dark); }
+.top, .board, .dock, details.type { --focus: var(--focus-on-dark); }
 [hidden] { display: none !important; }
 
 .skip { position: absolute; left: -999px; top: 0; background: var(--slip); padding: var(--s3); z-index: var(--z-skip); }
@@ -161,7 +161,7 @@ main { max-width: var(--width); margin: 0 auto; padding: var(--s4) var(--s3) 168
   background: var(--board); color: var(--on-board); border: 3px solid var(--board-edge); border-radius: var(--r-slip);
   padding: var(--s3) var(--s4); box-shadow: var(--shadow);
 }
-.board .muted { color: var(--on-board); opacity: 0.85; }
+.board .muted, details.type .muted { color: var(--on-board); opacity: 0.85; }
 .board.row { align-items: center; }
 
 /* ================= 3D keys: .btn / .opt / .keypad button / .speak stand on a visible edge ================= */
@@ -177,7 +177,8 @@ main { max-width: var(--width); margin: 0 auto; padding: var(--s4) var(--s3) 168
   border: 2px solid var(--btn-edge); background: var(--btn-bg); color: var(--btn-fg);
   font-weight: var(--w-bold); cursor: pointer;
 }
-.board .btn, .dock .btn { --btn-bg: var(--hero); --btn-fg: var(--on-hero); --btn-edge: var(--hero-edge); --quiet: var(--bar-link); }
+.board .btn, .dock .btn, details.type .btn { --btn-bg: var(--hero); --btn-fg: var(--on-hero); --btn-edge: var(--hero-edge); --quiet: var(--bar-link); }
+.chip { min-height: var(--tap); padding: 0 var(--s3); font-size: var(--t-sm); }
 .btn.quiet { background: transparent; color: var(--quiet); border-color: var(--quiet); --edge: var(--quiet); }
 .btn.block { display: block; width: 100%; }
 .btn.as-link { display: grid; place-items: center; text-decoration: none; }

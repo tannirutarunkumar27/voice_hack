@@ -1,0 +1,29 @@
+# Keeps a FREE-plan live link awake until the shortlist is announced.
+# The hackathon asks for the live link to be "working until 2 Dec"; free hosts sleep
+# after about 15 idle minutes, so this pings it every 10.
+#
+# Off by default. Turn it on by adding a repository VARIABLE named LIVE_URL (Settings,
+# Secrets and variables, Actions, Variables), for example https://maalcheck.onrender.com
+# It stops by itself after 3 Dec 2026. It is a ping to /healthz, nothing else.
+name: keepalive
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    if: ${{ vars.LIVE_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping the live link until 3 Dec 2026
+        env:
+          LIVE_URL: ${{ vars.LIVE_URL }}
+        run: |
+          if [ "$(date -u +%Y%m%d)" -gt 20261203 ]; then echo "past 3 Dec: nothing to do"; exit 0; fi
+          for i in 1 2 3; do
+            if curl -fsS --max-time 60 "${LIVE_URL%/}/healthz"; then echo; echo "up"; exit 0; fi
+            echo "attempt $i failed, waiting"; sleep 20
+          done
+          echo "::warning::live link did not answer: check it by hand"; exit 1

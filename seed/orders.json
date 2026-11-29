@@ -15,6 +15,14 @@
       "activity": "trader_wholesale",
       "udyam_no": "UDYAM-MH-18-0099999",
       "reg_date": "2022-02-15"
+    },
+    {
+      "id": 3,
+      "name": "Sharma Distributors, Indore",
+      "category": "small",
+      "activity": "trader_wholesale",
+      "udyam_no": "UDYAM-MP-23-0045671",
+      "reg_date": "2022-04-10"
     }
   ],
   "purchase_orders": [
@@ -25,9 +33,30 @@
       "agreed_payment_terms_days": 30,
       "agreed_due_date": null,
       "lines": [
-        {"id": 1, "item": "cement", "item_label": "Cement (OPC 53)", "ordered_qty": 100, "unit": "bag", "unit_price": 360.0},
-        {"id": 2, "item": "steel_rod", "item_label": "Steel rod 12mm (sariya)", "ordered_qty": 40, "unit": "pc", "unit_price": 650.0},
-        {"id": 3, "item": "paint", "item_label": "Paint (white, 20L)", "ordered_qty": 10, "unit": "box", "unit_price": 3200.0}
+        {
+          "id": 1,
+          "item": "cement",
+          "item_label": "Cement (OPC 53)",
+          "ordered_qty": 100,
+          "unit": "bag",
+          "unit_price": 360.0
+        },
+        {
+          "id": 2,
+          "item": "steel_rod",
+          "item_label": "Steel rod 12mm (sariya)",
+          "ordered_qty": 40,
+          "unit": "pc",
+          "unit_price": 650.0
+        },
+        {
+          "id": 3,
+          "item": "paint",
+          "item_label": "Paint (white, 20L)",
+          "ordered_qty": 10,
+          "unit": "box",
+          "unit_price": 3200.0
+        }
       ]
     },
     {
@@ -37,8 +66,63 @@
       "agreed_payment_terms_days": 30,
       "agreed_due_date": null,
       "lines": [
-        {"id": 10, "item": "tiles", "item_label": "Floor tiles (2x2)", "ordered_qty": 60, "unit": "box", "unit_price": 900.0},
-        {"id": 11, "item": "pipe", "item_label": "PVC pipe 4in", "ordered_qty": 25, "unit": "pc", "unit_price": 420.0}
+        {
+          "id": 10,
+          "item": "tiles",
+          "item_label": "Floor tiles (2x2)",
+          "ordered_qty": 60,
+          "unit": "box",
+          "unit_price": 900.0
+        },
+        {
+          "id": 11,
+          "item": "pipe",
+          "item_label": "PVC pipe 4in",
+          "ordered_qty": 25,
+          "unit": "pc",
+          "unit_price": 420.0
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "supplier_id": 3,
+      "po_date": "2026-11-26",
+      "agreed_payment_terms_days": 15,
+      "agreed_due_date": null,
+      "lines": [
+        {
+          "id": 20,
+          "item": "atta",
+          "item_label": "Atta 10 kg bag",
+          "ordered_qty": 20,
+          "unit": "bag",
+          "unit_price": 420.0
+        },
+        {
+          "id": 21,
+          "item": "oil",
+          "item_label": "Sunflower oil 1 L (carton of 12)",
+          "ordered_qty": 10,
+          "unit": "box",
+          "unit_price": 1450.0
+        },
+        {
+          "id": 22,
+          "item": "biscuits",
+          "item_label": "Glucose biscuits (carton)",
+          "ordered_qty": 12,
+          "unit": "box",
+          "unit_price": 600.0
+        },
+        {
+          "id": 23,
+          "item": "soap",
+          "item_label": "Bath soap (box of 48)",
+          "ordered_qty": 6,
+          "unit": "box",
+          "unit_price": 750.0
+        }
       ]
     }
   ],
@@ -49,9 +133,36 @@
       "challan_no": "CH-2026-0481",
       "delivery_date": "2026-11-28",
       "lines": [
-        {"id": 1, "po_line_id": 1, "item": "cement", "item_label": "Cement (OPC 53)", "ordered_qty": 100, "challan_qty": 98, "unit": "bag", "unit_price": 360.0},
-        {"id": 2, "po_line_id": 2, "item": "steel_rod", "item_label": "Steel rod 12mm (sariya)", "ordered_qty": 40, "challan_qty": 40, "unit": "pc", "unit_price": 650.0},
-        {"id": 3, "po_line_id": 3, "item": "paint", "item_label": "Paint (white, 20L)", "ordered_qty": 10, "challan_qty": 10, "unit": "box", "unit_price": 3200.0}
+        {
+          "id": 1,
+          "po_line_id": 1,
+          "item": "cement",
+          "item_label": "Cement (OPC 53)",
+          "ordered_qty": 100,
+          "challan_qty": 98,
+          "unit": "bag",
+          "unit_price": 360.0
+        },
+        {
+          "id": 2,
+          "po_line_id": 2,
+          "item": "steel_rod",
+          "item_label": "Steel rod 12mm (sariya)",
+          "ordered_qty": 40,
+          "challan_qty": 40,
+          "unit": "pc",
+          "unit_price": 650.0
+        },
+        {
+          "id": 3,
+          "po_line_id": 3,
+          "item": "paint",
+          "item_label": "Paint (white, 20L)",
+          "ordered_qty": 10,
+          "challan_qty": 10,
+          "unit": "box",
+          "unit_price": 3200.0
+        }
       ]
     },
     {
@@ -60,8 +171,74 @@
       "challan_no": "CH-2026-0512",
       "delivery_date": "2026-11-28",
       "lines": [
-        {"id": 10, "po_line_id": 10, "item": "tiles", "item_label": "Floor tiles (2x2)", "ordered_qty": 60, "challan_qty": 60, "unit": "box", "unit_price": 900.0},
-        {"id": 11, "po_line_id": 11, "item": "pipe", "item_label": "PVC pipe 4in", "ordered_qty": 25, "challan_qty": 25, "unit": "pc", "unit_price": 420.0}
+        {
+          "id": 10,
+          "po_line_id": 10,
+          "item": "tiles",
+          "item_label": "Floor tiles (2x2)",
+          "ordered_qty": 60,
+          "challan_qty": 60,
+          "unit": "box",
+          "unit_price": 900.0
+        },
+        {
+          "id": 11,
+          "po_line_id": 11,
+          "item": "pipe",
+          "item_label": "PVC pipe 4in",
+          "ordered_qty": 25,
+          "challan_qty": 25,
+          "unit": "pc",
+          "unit_price": 420.0
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "po_id": 3,
+      "challan_no": "CH-2026-0533",
+      "delivery_date": "2026-11-28",
+      "lines": [
+        {
+          "id": 20,
+          "po_line_id": 20,
+          "item": "atta",
+          "item_label": "Atta 10 kg bag",
+          "ordered_qty": 20,
+          "challan_qty": 20,
+          "unit": "bag",
+          "unit_price": 420.0
+        },
+        {
+          "id": 21,
+          "po_line_id": 21,
+          "item": "oil",
+          "item_label": "Sunflower oil 1 L (carton of 12)",
+          "ordered_qty": 10,
+          "challan_qty": 10,
+          "unit": "box",
+          "unit_price": 1450.0
+        },
+        {
+          "id": 22,
+          "po_line_id": 22,
+          "item": "biscuits",
+          "item_label": "Glucose biscuits (carton)",
+          "ordered_qty": 12,
+          "challan_qty": 10,
+          "unit": "box",
+          "unit_price": 600.0
+        },
+        {
+          "id": 23,
+          "po_line_id": 23,
+          "item": "soap",
+          "item_label": "Bath soap (box of 48)",
+          "ordered_qty": 6,
+          "challan_qty": 6,
+          "unit": "box",
+          "unit_price": 750.0
+        }
       ]
     }
   ]

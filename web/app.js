@@ -154,7 +154,23 @@ function typedForm() {
     S.lineT0 = S.lineT0 || Date.now();
     submitLine(v, [], null);
   } }, input, h("button", { class: "btn", type: "submit" }, t("send")));
-  return h("details", { class: "type" }, h("summary", {}, t("type_instead")), form);
+  R.chips = h("div", { class: "row chips", "aria-label": t("samples") });
+  // Open by default when this browser cannot listen: the typed box is then the main way in.
+  return h("details", { class: "type", open: !Speech.supported },
+    h("summary", {}, t("type_instead")), form, h("p", { class: "muted small" }, t("samples")), R.chips);
+}
+
+// Typed sample lines built from the challan itself ("atta 20 bag"): a judge without a
+// microphone, or a loud hall, can still run the demo. Honestly labelled as typed.
+function renderChips() {
+  if (!R.chips || !S.st) return;
+  const done = new Set(S.st.lines.map((l) => l.line_id));
+  const lines = S.st.challan_lines.filter((cl) => !done.has(cl.id)).slice(0, 3);
+  R.chips.replaceChildren(...lines.map((cl) => {
+    const text = `${cl.item.replace(/_/g, " ")} ${cl.challan_qty} ${cl.unit}`;
+    return h("button", { class: "btn quiet chip", type: "button",
+      onclick: () => { S.lineT0 = Date.now(); submitLine(text, [], null); } }, text);
+  }));
 }
 
 function setHeardText(text) {
@@ -199,6 +215,7 @@ function renderTally() {
 }
 
 function renderLedger() {
+  renderChips();
   const saved = new Map(S.st.lines.map((l) => [l.line_id, l]));
   R.ledger.replaceChildren(...S.st.challan_lines.map((cl) => {
     const s = saved.get(cl.id);

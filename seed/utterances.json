@@ -530,6 +530,202 @@
     "sariya forty piece",
     "saria 40 piece"
    ]
+  },
+  {
+   "speaker": "A",
+   "challan_id": 3,
+   "transcript": "atta bees bori",
+   "expect_item": "atta",
+   "expect_counted": 20,
+   "expect_damaged": 0,
+   "should_ask": false,
+   "why": "kirana line that matches the challan and order: clean save"
+  },
+  {
+   "speaker": "B",
+   "challan_id": 3,
+   "transcript": "आटा बीस बोरी",
+   "expect_item": "atta",
+   "expect_counted": 20,
+   "expect_damaged": 0,
+   "should_ask": false,
+   "why": "kirana line that matches the challan and order: clean save"
+  },
+  {
+   "speaker": "C",
+   "challan_id": 3,
+   "transcript": "atta 20 bag",
+   "expect_item": "atta",
+   "expect_counted": 20,
+   "expect_damaged": 0,
+   "should_ask": false,
+   "why": "kirana line that matches the challan and order: clean save"
+  },
+  {
+   "speaker": "D",
+   "challan_id": 3,
+   "transcript": "ata bees bori",
+   "expect_item": "atta",
+   "expect_counted": 20,
+   "expect_damaged": 0,
+   "should_ask": false,
+   "why": "kirana line that matches the challan and order: clean save"
+  },
+  {
+   "speaker": "E",
+   "challan_id": 3,
+   "transcript": "tel das carton",
+   "expect_item": "oil",
+   "expect_counted": 10,
+   "expect_damaged": 0,
+   "should_ask": false,
+   "why": "kirana line that matches the challan and order: clean save"
+  },
+  {
+   "speaker": "A",
+   "challan_id": 3,
+   "transcript": "तेल दस डिब्बे",
+   "expect_item": "oil",
+   "expect_counted": 10,
+   "expect_damaged": 0,
+   "should_ask": false,
+   "why": "kirana line that matches the challan and order: clean save"
+  },
+  {
+   "speaker": "B",
+   "challan_id": 3,
+   "transcript": "sabun chhe dabbe",
+   "expect_item": "soap",
+   "expect_counted": 6,
+   "expect_damaged": 0,
+   "should_ask": false,
+   "why": "kirana line that matches the challan and order: clean save"
+  },
+  {
+   "speaker": "C",
+   "challan_id": 3,
+   "transcript": "साबुन छह डिब्बे",
+   "expect_item": "soap",
+   "expect_counted": 6,
+   "expect_damaged": 0,
+   "should_ask": false,
+   "why": "kirana line that matches the challan and order: clean save"
+  },
+  {
+   "speaker": "D",
+   "challan_id": 3,
+   "transcript": "soap 6 box",
+   "expect_item": "soap",
+   "expect_counted": 6,
+   "expect_damaged": 0,
+   "should_ask": false,
+   "why": "kirana line that matches the challan and order: clean save"
+  },
+  {
+   "speaker": "E",
+   "challan_id": 3,
+   "transcript": "biscuit das carton",
+   "expect_item": "biscuits",
+   "expect_counted": 10,
+   "expect_damaged": 0,
+   "should_ask": true,
+   "why": "challan 10 is short of order 12: part shipment or short?"
+  },
+  {
+   "speaker": "A",
+   "challan_id": 3,
+   "transcript": "biscuit barah carton",
+   "expect_item": "biscuits",
+   "expect_counted": 12,
+   "expect_damaged": 0,
+   "should_ask": true,
+   "why": "12 vs challan 10"
+  },
+  {
+   "speaker": "B",
+   "challan_id": 3,
+   "transcript": "atta pachees bori",
+   "expect_item": "atta",
+   "expect_counted": 25,
+   "expect_damaged": 0,
+   "should_ask": true,
+   "why": "25 vs challan 20"
+  },
+  {
+   "speaker": "C",
+   "challan_id": 3,
+   "transcript": "atta pandrah bori",
+   "expect_item": "atta",
+   "expect_counted": 15,
+   "expect_damaged": 0,
+   "should_ask": true,
+   "why": "15 vs 20 (teens and tens)"
+  },
+  {
+   "speaker": "D",
+   "challan_id": 3,
+   "transcript": "sabun paanch dabbe",
+   "expect_item": "soap",
+   "expect_counted": 5,
+   "expect_damaged": 0,
+   "should_ask": true,
+   "why": "short against challan"
+  },
+  {
+   "speaker": "E",
+   "challan_id": 3,
+   "transcript": "tel das carton do phate hue",
+   "expect_item": "oil",
+   "expect_counted": 10,
+   "expect_damaged": 2,
+   "should_ask": true,
+   "why": "damage among or extra"
+  },
+  {
+   "speaker": "A",
+   "challan_id": 3,
+   "transcript": "atta bees kilo",
+   "expect_item": "atta",
+   "expect_counted": 20,
+   "expect_damaged": 0,
+   "should_ask": true,
+   "why": "kilo said, challan counts bags"
+  },
+  {
+   "speaker": "B",
+   "challan_id": 3,
+   "transcript": "chini das bori",
+   "expect_item": null,
+   "expect_counted": 10,
+   "expect_damaged": 0,
+   "should_ask": true,
+   "why": "sugar is not on this challan"
+  },
+  {
+   "speaker": "C",
+   "challan_id": 3,
+   "transcript": "atta bees bori",
+   "expect_item": "atta",
+   "expect_counted": 20,
+   "expect_damaged": 0,
+   "should_ask": true,
+   "why": "engine alternatives disagree (20 or 50)",
+   "alternatives": [
+    "atta bees bori",
+    "atta pachaas bori"
+   ],
+   "noise": true
+  },
+  {
+   "speaker": "D",
+   "challan_id": 3,
+   "transcript": "atta baees bori",
+   "expect_item": "atta",
+   "expect_counted": 22,
+   "expect_damaged": 0,
+   "should_ask": true,
+   "why": "22 vs 20",
+   "noise": true
   }
  ]
 }

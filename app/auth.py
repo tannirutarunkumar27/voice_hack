@@ -28,7 +28,7 @@ MAX_FAILS = 5
 WINDOW_SECONDS = 60
 SESSION_SECONDS = 12 * 3600
 
-PUBLIC_PATHS = {"/api/health", "/api/login", "/api/logout", "/api/session"}
+PUBLIC_PATHS = {"/api/health", "/api/login", "/api/logout", "/api/session"}   # /health and /healthz are not under /api, so never gated
 PUBLIC_PREFIXES = ("/api/verify/",)       # the other side checks a code without our PIN
 
 _fails: dict[str, deque] = defaultdict(deque)

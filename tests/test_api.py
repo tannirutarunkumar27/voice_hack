@@ -38,7 +38,7 @@ def test_health_and_deliveries(client):
     h = client.get("/api/health").json()
     assert h["status"] == "ok" and "audit_events" in h
     d = client.get("/api/deliveries").json()
-    assert len(d) == 2 and d[0]["line_count"] >= 2
+    assert len(d) == 3 and d[0]["line_count"] >= 2
 
 
 def test_validation_rejects_bad_numbers(client):

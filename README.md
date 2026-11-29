@@ -2,9 +2,9 @@
 
 **Speak what arrived. We ask only what is doubtful, and keep a record both sides can check.**
 
-A voice receiving check for a small business's goods inward dock (a factory, a distributor, a builder's store). The storekeeper opens a delivery and speaks each line in Hindi, Hinglish or English: *"cement pachaas bori, do phate hue"*. MaalCheck matches it to the challan, saves clean lines without interrupting, and asks one short question only when something is doubtful or costly. At the end it produces a receipt note, a list of problems, an unsent objection draft, and a payment due date (only where the supplier is eligible).
+A voice receiving check for goods arriving at a small business: a **kirana store taking stock from a distributor**, a small factory, a builder's store. The shopkeeper or storekeeper opens a delivery and speaks each line in Hindi, Hinglish or English: *"tel das carton, do phate hue"*. MaalCheck matches it to the challan, saves clean lines without interrupting, and asks one short question only when something is doubtful or costly. At the end it produces a receipt note, a list of problems, an unsent objection draft, and a payment due date (only where the supplier is eligible).
 
-Theme: **Livelihoods and small business**. No API keys, no accounts, starts with one command.
+Theme: **Livelihoods and small business**, whose own example on the hackathon page is voice tools for shopkeepers and kirana stores. No API keys, no accounts, starts with one command.
 
 ## What this is not
 
@@ -100,9 +100,9 @@ python scripts/measure.py --test C,D      # only held-out speakers
 python scripts/measure.py --file mine.json
 ```
 
-On the bundled 55 labelled lines: **0 silent errors** (a wrong item, count or damage value saved without a question), **0 missed questions**, 35 lines questioned, 20 saved clean. The 95% upper bound on the silent-error rate is **6.5%**: zero errors in 55 tries only bounds the true rate, it does not prove zero. A test (`tests/test_measure_gate.py`) fails the build on any silent error, and checks that this paragraph matches the harness.
+On the bundled 74 labelled lines: **0 silent errors** (a wrong item, count or damage value saved without a question), **0 missed questions**, 45 lines questioned, 29 saved clean. The 95% upper bound on the silent-error rate is **4.9%**: zero errors in 74 tries only bounds the true rate, it does not prove zero. A test (`tests/test_measure_gate.py`) fails the build on any silent error, and checks that this paragraph matches the harness.
 
-**Those 55 lines are typed and synthetic, and deliberately full of traps.** 12 of them simulate a noisy dock (numbers misheard as their lookalikes, split words, spelling variants, stray words). The share saved clean is a property of that test set, not of real receipts. A claim about speech needs real recordings from several speakers, some in noise, run through the same script.
+**Those 74 lines are typed and synthetic, and deliberately full of traps.** 14 of them simulate a noisy dock (numbers misheard as their lookalikes, split words, spelling variants, stray words). The share saved clean is a property of that test set, not of real receipts. A claim about speech needs real recordings from several speakers, some in noise, run through the same script.
 
 **Collecting real data is built in.** Every spoken line is logged with the engine's alternatives and the speech language (`hi-IN` or `en-IN`). After a session on a phone:
 
@@ -146,7 +146,7 @@ A headless browser has no microphone, so the test types lines. Voice itself has 
 ```
 app/       FastAPI: parse/ (numbers, utterance, aliases), match, decide, service, db, audit, auth, legal, exports
 web/       the interface: plain HTML, CSS and JavaScript, no build step, no network fonts
-seed/      demo deliveries and 55 labelled test lines
+seed/      demo deliveries and 74 labelled test lines
 scripts/   measure.py (accuracy), ui_smoke.js (browser test)
 tests/     pytest
 deck/      pitch deck (python deck/build_deck.py)
@@ -157,4 +157,6 @@ reports/ research_notes/   two research rounds: dock needs and number grammar; v
 
 ## Demo (3 minutes)
 
-See `docs/DEMO.md`. In short: open **CH-2026-0481**, say *"cement 98 bag do phate hue"* (the useful question), *"steel 40 piece"* (saves without one), finish (the stamp, the problems, the due date), then open **CH-2026-0512**, a wholesale trader, where the payment date is withheld with the reason.
+See `docs/DEMO.md`. In short: open **CH-2026-0533**, a distributor's delivery to a kirana. Say *"atta bees bori"* and *"sabun chhe dabbe"* (both save without a question), *"tel das carton, do phate hue"* (the useful question, with the heard number shown large and in Hindi words), and *"biscuit das carton"* (the challan lists 10 against 12 ordered: part shipment, or short?). Finish for the stamp, the problem list, an unsent objection draft and the check code the supplier can verify, and note that the payment date is withheld because a wholesale distributor is a trader. **CH-2026-0481** (cement and steel) shows the same flow on a builder's dock.
+
+No microphone, or a loud room? The typed box opens by itself and offers tap-to-send sample lines built from the delivery. They are typed, and the demo should say so.
