@@ -45,6 +45,17 @@ If the engine mishears, **leave it in** and show the repair. Say plainly that br
 
 `python video/make_video.py` builds `video/build/MaalCheck_demo.mp4` from `video/narration.json`: a synthetic narrator and a synthetic Hindi shopkeeper voice, recorded against the real app. The recorder presses the real **Say the delivery: 10 seconds** button and the real **Hold or tap to speak** button. A headless browser has no microphone and Chrome's speech engine needs Google's servers, so a scripted stand-in plays the speech engine, revealing each phrase while its audio plays. The video says this on screen and in the narration. It shows the app's real behaviour after the transcript, not real speech recognition. If you submit it, keep that disclosure in.
 
+## Your own voice on the scripted screen recording (about 10 minutes)
+
+If you do not want to screen-record yourself, read the script once and the recorder is paced to your voice.
+
+1. `python video/voice_script.py` writes `video/VOICE_SCRIPT.md`: 29 numbered lines, English narration and the Hindi shopkeeper lines.
+2. Record ONE take of yourself reading them in order, with a clear 2-second pause after each line (phone voice recorder; quiet room; mic 10 to 25 cm away). If you slip, start the take again.
+3. `python video/split_voice.py my_reading.m4a` cuts it into `video/voice/<id>.wav`. It uses Earshot (`pip install earshot`, https://github.com/pykeio/earshot), a voice activity detector, to find where you speak. It stops with a message if the number of pieces is not 29.
+4. `python video/make_video.py --human` records the real app paced to your clips and mixes them. The badge and narration then say "recorded human voice, scripted stand-in for the speech engine".
+
+This is still not real recognition of your voice: the speech engine in the recording is the labelled stand-in. For real Chrome recognition, record live (see the test at the top).
+
 ## Finish the video (your own recording)
 
 ```bash

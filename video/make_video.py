@@ -45,9 +45,15 @@ def duration(path):
 def main():
     BUILD.mkdir(exist_ok=True)
     clips = json.load(open(HERE / "narration.json", encoding="utf-8"))
-    if "--no-synth" not in sys.argv:
+    human = "--human" in sys.argv
+    vox = HERE / "voice" if human else BUILD
+    if human:
+        missing = [c["id"] for c in clips if not (vox / f"{c['id']}.wav").exists()]
+        if missing:
+            sys.exit("missing voice clips: " + ", ".join(missing) + " (run split_voice.py on your recording first)")
+    elif "--no-synth" not in sys.argv:
         synth(clips)
-    durs = {c["id"]: duration(BUILD / f"{c['id']}.wav") for c in clips}
+    durs = {c["id"]: duration(vox / f"{c['id']}.wav") for c in clips}
     json.dump(durs, open(BUILD / "durations.json", "w"))
     print(f"speech total {sum(durs.values()):.1f}s over {len(clips)} clips")
 
@@ -55,6 +61,7 @@ def main():
     for p in BUILD.glob("demo.db*"):
         p.unlink()
     env = dict(os.environ, MAALCHECK_DB=str(db))
+    rec_env = dict(os.environ, VOICE_MODE="human") if human else dict(os.environ)
     env.pop("MAALCHECK_PIN", None)
     srv = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(PORT)], cwd=ROOT, env=env,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -67,7 +74,7 @@ def main():
         for p in BUILD.glob("*.webm"):
             p.unlink()
         r = subprocess.run(["node", str(HERE / "record.js")], cwd=ROOT,
-                           env=dict(os.environ, BASE=f"http://127.0.0.1:{PORT}", OUT=str(BUILD), DURS=str(BUILD / "durations.json")))
+                           env=dict(rec_env, BASE=f"http://127.0.0.1:{PORT}", OUT=str(BUILD), DURS=str(BUILD / "durations.json")))
         if r.returncode:
             sys.exit("recording failed")
     finally:
@@ -80,7 +87,7 @@ def main():
         sys.exit(f"over 3:00 ({total:.1f}s): shorten narration.json")
     inputs, filt, labels = [], [], []
     for i, c in enumerate(tl["timeline"]):
-        inputs += ["-i", str(BUILD / f"{c['id']}.wav")]
+        inputs += ["-i", str(vox / f"{c['id']}.wav")]
         ms = int(c["start"] * 1000) + 150
         filt.append(f"[{i+1}:a]adelay={ms}|{ms},volume=1.0[a{i}]")
         labels.append(f"[a{i}]")

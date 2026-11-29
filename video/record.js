@@ -9,7 +9,8 @@ const fs = require("fs");
 const BASE = process.env.BASE || "http://127.0.0.1:8023";
 const OUT = process.env.OUT;
 const D = JSON.parse(fs.readFileSync(process.env.DURS, "utf8"));
-const TXT = Object.fromEntries(JSON.parse(fs.readFileSync(__dirname + "/narration.json", "utf8")).map((c) => [c.id, c.text]));
+const HUMAN = process.env.VOICE_MODE === "human";
+const TXT = Object.fromEntries(JSON.parse(fs.readFileSync(__dirname + "/narration.json", "utf8")).map((c) => [c.id, (HUMAN && c.text_human) || c.text]));
 
 const CSS = `
 #vo-cap{position:fixed;left:36px;top:110px;width:400px;z-index:99999;background:rgba(12,30,44,.94);color:#fff;font:600 21px/1.45 Inter,system-ui,sans-serif;padding:14px 16px;border-radius:12px;border-left:6px solid #f2b705;box-shadow:0 8px 24px rgba(0,0,0,.35)}
@@ -119,7 +120,9 @@ const standIn = () => {
   await N("h2", async () => { await page.mouse.move(800, 520, { steps: 20 }); });
 
   await N("o1", async () => { await wait(3.5); await tap(page.locator('.delivery:has-text("0533")')); await page.waitForSelector(".ledger .line"); });
-  const BADGE = "Synthetic shopkeeper voice and a scripted stand-in for the speech engine (no microphone in this recording). The app's code after the transcript is real.";
+  const BADGE = HUMAN
+    ? "Recorded human voice, with a scripted stand-in for the speech engine (no microphone in this recording). The app's code after the transcript is real."
+    : "Synthetic shopkeeper voice and a scripted stand-in for the speech engine (no microphone in this recording). The app's code after the transcript is real.";
   await N("c0", async () => { await setBadge(BADGE); await wait(1.0); });
 
   // The ten-second round: one tap, three phrases with pauses, the app saves or questions each.

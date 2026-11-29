@@ -17,7 +17,8 @@
  {
   "id": "c0",
   "voice": "narrator",
-  "text": "No microphone here, so a scripted stand-in plays the browser's speech engine, and both voices are synthetic. Everything after the transcript is the app's real code."
+  "text": "No microphone here, so a scripted stand-in plays the browser's speech engine, and both voices are synthetic. Everything after the transcript is the app's real code.",
+  "text_human": "No microphone in this recording, so a scripted stand-in plays the browser's speech engine. The voices are my own, recorded separately. Everything after the transcript is the app's real code."
  },
  {
   "id": "r0",

@@ -10,3 +10,7 @@ venv/
 .DS_Store
 node_modules/
 video/build/
+video/voice/
+video/*.m4a
+video/*.wav
+video/*.mp3
