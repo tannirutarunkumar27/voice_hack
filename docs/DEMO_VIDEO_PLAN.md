@@ -29,7 +29,11 @@ No synthetic voice anywhere. The voice in the video is yours, and the app listen
 
 If the engine mishears, **leave it in** and show the repair. Say plainly that browser speech varies by phone and accent.
 
-## Finish the video
+## The generated version (AI voices, labelled)
+
+`python video/make_video.py` builds `video/build/MaalCheck_demo.mp4` from `video/narration.json`: a synthetic narrator and a synthetic Hindi shopkeeper voice, recorded against the real app. The recorder presses the real **Say the delivery: 10 seconds** button and the real **Hold or tap to speak** button. A headless browser has no microphone and Chrome's speech engine needs Google's servers, so a scripted stand-in plays the speech engine, revealing each phrase while its audio plays. The video says this on screen and in the narration. It shows the app's real behaviour after the transcript, not real speech recognition. If you submit it, keep that disclosure in.
+
+## Finish the video (your own recording)
 
 ```bash
 python video/finish_video.py my_recording.mp4
